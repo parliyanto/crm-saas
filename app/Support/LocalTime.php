@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 
 /** Batas hari menurut zona waktu pengguna, dikembalikan dalam UTC seperti isi database. */
 class LocalTime
@@ -45,6 +46,16 @@ class LocalTime
     public static function nextMonth(string $month, int $offset = 1): string
     {
         return CarbonImmutable::parse("{$month}-01")->addMonths($offset)->format('Y-m');
+    }
+
+    /** Potongan SQL yang mengubah kolom waktu (UTC) menjadi bulan setempat, contoh: "2026-12". Tanpa jam musim panas. */
+    public static function monthSql(string $column): string
+    {
+        $seconds = self::now()->utcOffset() * 60;
+
+        return DB::getDriverName() === 'pgsql'
+            ? "to_char({$column} + interval '{$seconds} seconds', 'YYYY-MM')"
+            : "strftime('%Y-%m', {$column}, '{$seconds} seconds')";
     }
 
     /** "2026-12" menjadi "Desember 2026". */

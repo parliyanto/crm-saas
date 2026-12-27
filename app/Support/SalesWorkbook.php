@@ -7,61 +7,31 @@ use App\Enums\CustomFieldType;
 use App\Models\CustomField;
 use Carbon\CarbonImmutable;
 use OpenSpout\Common\Entity\Cell;
-use OpenSpout\Common\Entity\Cell\DateTimeCell;
-use OpenSpout\Common\Entity\Cell\NumericCell;
-use OpenSpout\Common\Entity\Cell\StringCell;
 use OpenSpout\Common\Entity\Row;
-use OpenSpout\Common\Entity\Style\CellAlignment;
 use OpenSpout\Common\Entity\Style\Style;
 use OpenSpout\Writer\AutoFilter;
 use OpenSpout\Writer\XLSX\Entity\SheetView;
-use OpenSpout\Writer\XLSX\Options;
-use OpenSpout\Writer\XLSX\Options\PageOrientation;
-use OpenSpout\Writer\XLSX\Options\PageSetup;
-use OpenSpout\Writer\XLSX\Options\PaperSize;
-use OpenSpout\Writer\XLSX\Writer;
 
 /** Menulis laporan penjualan ke file Excel. Semua angkanya dari SalesReport. */
-class SalesWorkbook
+class SalesWorkbook extends Workbook
 {
     public const MAX_DEALS = 20_000;
 
-    private const MONEY = '"Rp "#,##0';
-
-    private const NUMBER = '#,##0';
-
-    private const PERCENT = '0%';
-
-    private const DATE = 'dd/mm/yyyy';
-
-    private readonly Writer $writer;
-
     private function __construct(private readonly SalesReport $report)
     {
-        $options = new Options;
-        $options->DEFAULT_ROW_STYLE = (new Style)->setFontSize(11);
-        // Siap dicetak: A4 mendatar, selebar satu halaman, sepanjang yang dibutuhkan.
-        $options->setPageSetup(new PageSetup(PageOrientation::LANDSCAPE, PaperSize::A4, fitToHeight: 0, fitToWidth: 1));
-        $this->writer = new Writer($options);
+        parent::__construct();
     }
 
     public static function xlsx(SalesReport $report, string $from, string $until, ?string $owner): string
     {
-        $path = tempnam(sys_get_temp_dir(), 'crm');
+        $workbook = new self($report);
 
-        try {
-            (new self($report))->write($path, $from, $until, $owner);
-
-            return (string) file_get_contents($path);
-        } finally {
-            @unlink($path);
-        }
+        return $workbook->contents(fn () => $workbook->write($from, $until, $owner));
     }
 
-    private function write(string $path, string $from, string $until, ?string $owner): void
+    private function write(string $from, string $until, ?string $owner): void
     {
         $data = $this->report->closed();
-        $this->writer->openToFile($path);
 
         $sheet = $this->writer->getCurrentSheet()->setName('Ringkasan');
         $sheet->setColumnWidth(32, 1);
@@ -69,7 +39,7 @@ class SalesWorkbook
         $sheet->setColumnWidth(20, 3, 5);
 
         $date = fn (string $day): string => CarbonImmutable::parse($day)->translatedFormat('j F Y');
-        $this->writer->addRow(new Row([$this->text('Laporan penjualan')], (new Style)->setFontBold()->setFontSize(16)));
+        $this->title('Laporan penjualan');
         $this->row(app(CurrentWorkspace::class)->get()->name);
         $this->row($from === $until ? $date($from) : "{$date($from)} sampai {$date($until)}");
         $this->row('Penanggung jawab: '.($owner ?? 'semua'));
@@ -80,7 +50,6 @@ class SalesWorkbook
         $this->table('Per sumber prospek', 'Sumber', $data['sources'], $data['total']);
 
         $this->deals($data['deals']);
-        $this->writer->close();
     }
 
     /**
@@ -90,8 +59,8 @@ class SalesWorkbook
     private function table(string $title, string $label, array $rows, array $total): void
     {
         $this->row('');
-        $this->writer->addRow(new Row([$this->text($title)], (new Style)->setFontBold()->setFontSize(13)));
-        $this->header([$label], ['Deal menang', 'Nilai menang', 'Deal gagal', 'Nilai gagal', 'Tingkat menang']);
+        $this->title($title, 13);
+        $this->columns([$label], ['Deal menang', 'Nilai menang', 'Deal gagal', 'Nilai gagal', 'Tingkat menang']);
 
         foreach ([...$rows, $total] as $row) {
             $this->writer->addRow(new Row([
@@ -121,7 +90,7 @@ class SalesWorkbook
             $sheet->setColumnWidth(22, $index + 11);
         }
 
-        $this->header(
+        $this->columns(
             ['Tanggal', 'Hasil', 'Deal', 'Kontak', 'Perusahaan', 'Penanggung jawab', 'Sumber', 'Tahap'], ['Nilai'], ['Alasan gagal'],
             ...$fields->map(fn (CustomField $field): Cell => $this->text($field->label, right: $field->type->isNumeric())),
         );
@@ -147,35 +116,19 @@ class SalesWorkbook
         $sheet->setAutoFilter(new AutoFilter(0, 1, 9 + $fields->count(), $count + 1));
     }
 
-    private function row(string $text): void
-    {
-        $this->writer->addRow(new Row([$this->text($text)]));
-    }
-
     /**
      * @param  list<string>  $left
      * @param  list<string>  $numbers  judul kolom angka, rata kanan seperti isinya
      * @param  list<string>  $after
      */
-    private function header(array $left, array $numbers, array $after = [], Cell ...$more): void
+    private function columns(array $left, array $numbers, array $after = [], Cell ...$more): void
     {
-        $this->writer->addRow(new Row([
+        $this->header(
             ...array_map($this->text(...), $left),
             ...array_map(fn (string $text): Cell => $this->text($text, right: true), $numbers),
             ...array_map($this->text(...), $after),
             ...$more,
-        ], (new Style)->setFontBold()->setBackgroundColor('E5E7EB')));
-    }
-
-    /** Selalu teks, supaya isi yang diawali "=" tidak dijalankan sebagai rumus. */
-    private function text(?string $value, bool $right = false): Cell
-    {
-        return new StringCell((string) $value, $right ? (new Style)->setCellAlignment(CellAlignment::RIGHT) : null);
-    }
-
-    private function date(CarbonImmutable $date): Cell
-    {
-        return new DateTimeCell($date, (new Style)->setFormat(self::DATE)->setCellAlignment(CellAlignment::LEFT));
+        );
     }
 
     private function custom(CustomField $field, mixed $value): Cell
@@ -187,10 +140,5 @@ class SalesWorkbook
             $field->type === CustomFieldType::Date => $this->date(CarbonImmutable::parse($value)),
             default => $this->text($field->display($value)),
         };
-    }
-
-    private function number(int|float $value, string $format): Cell
-    {
-        return new NumericCell($value, (new Style)->setFormat($format));
     }
 }

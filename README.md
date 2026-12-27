@@ -85,6 +85,19 @@ Tombol "Unduh laporan" di dashboard, khusus manajer dan admin. Rentang tanggalny
 - Hitungannya sama dengan dashboard. Sumber prospek diambil dari kontaknya.
 - Kolom tambahan deal ikut di sheet Daftar deal.
 
+## Laporan buatan sendiri
+
+Penjualan > Laporan. Pilih datanya (deal, kontak, penawaran, atau tiket), angka yang dihitung, pengelompokan, rentang waktu, dan saringannya, lalu simpan. Hasilnya berupa grafik, tabel rekap, dan daftar datanya. "Mulai dari contoh" berisi enam laporan siap pakai yang bisa diubah dulu.
+
+- Angkanya bisa berupa jumlah data, total, atau rata-rata. Rata-rata hanya menghitung data yang isinya ada.
+- Tanggal dikelompokkan per bulan menurut zona waktu perusahaan. Bulan tanpa data tetap tampil dengan angka 0.
+- Semua saringan harus terpenuhi, paling banyak 10. Kolom tambahan juga bisa dipakai untuk menyaring, mengelompokkan, dan menghitung.
+- Tekan satu baris di rekap untuk melihat data di baliknya. Rentang waktu di halaman hasil hanya mengganti tampilan, tidak mengubah laporan yang tersimpan.
+- "Unduh Excel" berisi rekap dan semua datanya, paling banyak 20.000 baris.
+- Laporan hanya dilihat pembuatnya, kecuali manajer atau admin menyalakan "Bagikan ke tim". Di laporan yang dibagikan, sales tetap hanya melihat angka dari datanya sendiri.
+- Kalau kolom tambahan yang dipakai laporan dihapus, halamannya memberi tahu bagian mana yang dilewati.
+- Kalau anggota dikeluarkan, laporannya ikut pindah bersama deal-nya.
+
 ## Target dan perkiraan omzet
 
 Halaman Target. Sales melihat miliknya sendiri; manajer dan admin melihat semua dan mengisinya lewat "Atur target", per orang per bulan, bisa untuk beberapa bulan sekaligus.
@@ -102,6 +115,7 @@ Halaman Target. Sales melihat miliknya sendiri; manajer dan admin melihat semua 
 |---|---|---|---|
 | Kontak, deal, penawaran, dan follow-up | miliknya | semua | semua |
 | Tiket | yang ditangani dan dari kontaknya | semua | semua |
+| Membuat laporan | dari data miliknya | ya, dan bisa membagikannya | ya, dan bisa membagikannya |
 | Menghapus data | – | ya | ya |
 | Mengubah dan mengimpor katalog produk, tahap pipeline, target, kolom tambahan, otomatisasi, formulir website, batas waktu tiket, dan balasan cepat | – | ya | ya |
 | Tim, undangan, profil perusahaan | – | – | ya |
