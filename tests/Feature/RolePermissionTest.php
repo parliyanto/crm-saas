@@ -48,7 +48,7 @@ class RolePermissionTest extends TestCase
     /** @return array<string, array{Role, array<string, int>}> */
     public static function pages(): array
     {
-        $everyone = ['' => 200, 'pipeline' => 200, 'follow-up' => 200, 'contacts' => 200, 'contacts/create' => 200, 'contacts/import' => 200, 'companies' => 200, 'companies/create' => 200, 'deals' => 200, 'deals/create' => 200, 'quotes' => 200, 'quotes/create' => 200, 'produk' => 200, 'tags' => 200];
+        $everyone = ['' => 200, 'pipeline' => 200, 'target' => 200, 'follow-up' => 200, 'contacts' => 200, 'contacts/create' => 200, 'contacts/import' => 200, 'companies' => 200, 'companies/create' => 200, 'deals' => 200, 'deals/create' => 200, 'quotes' => 200, 'quotes/create' => 200, 'produk' => 200, 'tags' => 200];
 
         return [
             'admin' => [Role::Admin, [...$everyone, 'stages' => 200, 'otomatisasi' => 200, 'kolom-tambahan' => 200, 'produk/import' => 200, 'balasan-cepat' => 200, 'anggota' => 200, 'undangan' => 200, 'langganan' => 200, 'profile' => 200]],

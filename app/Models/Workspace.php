@@ -21,12 +21,12 @@ class Workspace extends Model
     use HasFactory, HasSubscription;
 
     public const DEFAULT_STAGES = [
-        ['Prospek Baru', StageType::Open],
-        ['Dihubungi', StageType::Open],
-        ['Penawaran', StageType::Open],
-        ['Negosiasi', StageType::Open],
-        ['Deal', StageType::Won],
-        ['Gagal', StageType::Lost],
+        ['Prospek Baru', StageType::Open, 10],
+        ['Dihubungi', StageType::Open, 25],
+        ['Penawaran', StageType::Open, 50],
+        ['Negosiasi', StageType::Open, 75],
+        ['Deal', StageType::Won, null],
+        ['Gagal', StageType::Lost, null],
     ];
 
     protected $fillable = [
@@ -51,8 +51,8 @@ class Workspace extends Model
 
         static::created(function (self $workspace): void {
             app(CurrentWorkspace::class)->run($workspace, function (): void {
-                foreach (self::DEFAULT_STAGES as $position => [$name, $type]) {
-                    Stage::create(compact('name', 'type', 'position'));
+                foreach (self::DEFAULT_STAGES as $position => [$name, $type, $probability]) {
+                    Stage::create(compact('name', 'type', 'position', 'probability'));
                 }
             });
         });

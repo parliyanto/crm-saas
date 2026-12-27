@@ -12,6 +12,7 @@ use App\Models\Plan;
 use App\Models\Product;
 use App\Models\QuickReply;
 use App\Models\Quote;
+use App\Models\SalesTarget;
 use App\Models\Stage;
 use App\Models\Tag;
 use App\Models\User;
@@ -117,6 +118,10 @@ class DatabaseSeeder extends Seeder
                 Activity::factory()->done()->create($for);
                 Activity::factory()->create([...$for, 'due_at' => LocalTime::inDays([-1, 0, 7][$index % 3], 16)]);
             });
+
+            foreach ($owners as $owner) {
+                SalesTarget::set($owner->id, [LocalTime::month(-1), LocalTime::month(), LocalTime::month(1)], 75_000_000);
+            }
 
             Deal::with('stage')->take(3)->get()->each(function (Deal $deal, int $index): void {
                 $quote = Quote::create([

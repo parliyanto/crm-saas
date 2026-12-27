@@ -85,13 +85,24 @@ Tombol "Unduh laporan" di dashboard, khusus manajer dan admin. Rentang tanggalny
 - Hitungannya sama dengan dashboard. Sumber prospek diambil dari kontaknya.
 - Kolom tambahan deal ikut di sheet Daftar deal.
 
+## Target dan perkiraan omzet
+
+Halaman Target. Sales melihat miliknya sendiri; manajer dan admin melihat semua dan mengisinya lewat "Atur target", per orang per bulan, bisa untuk beberapa bulan sekaligus.
+
+- **Sudah menang** sama dengan angka di dashboard. Dashboard juga menampilkan persen dari target untuk periode yang dipilih.
+- **Perkiraan** = nilai deal berjalan dikali peluang menang tahapnya. Contoh: deal Rp 10 juta di tahap berpeluang 50% dihitung Rp 5 juta.
+- **Perkiraan omzet** = sudah menang + perkiraan dari deal berjalan bulan itu.
+- Deal masuk ke bulan sesuai "Perkiraan closing". Yang belum punya tanggal, atau tanggalnya lewat dari bulan sebelumnya, tidak dihitung; jumlahnya ditampilkan dengan tautan ke daftarnya.
+- Peluang tiap tahap diatur di Pengaturan > Tahap pipeline. Angka awalnya hanya perkiraan umum, jadi sesuaikan dengan pengalaman perusahaan.
+- Kalau anggota dikeluarkan, targetnya ikut pindah bersama deal-nya.
+
 ## Peran
 
 | | Sales | Manajer | Admin |
 |---|---|---|---|
 | Kontak, deal, penawaran, dan follow-up | miliknya | semua | semua |
 | Menghapus data | – | ya | ya |
-| Mengubah dan mengimpor katalog produk, tahap pipeline, kolom tambahan, otomatisasi, dan balasan cepat | – | ya | ya |
+| Mengubah dan mengimpor katalog produk, tahap pipeline, target, kolom tambahan, otomatisasi, dan balasan cepat | – | ya | ya |
 | Tim, undangan, profil perusahaan | – | – | ya |
 
 ## Follow-up

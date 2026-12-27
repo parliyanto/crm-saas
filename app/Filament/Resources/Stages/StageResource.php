@@ -11,6 +11,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -42,7 +43,18 @@ class StageResource extends Resource
                 ->required()
                 // Mengubah jenis akan mengacaukan status deal yang sudah ada di dalamnya.
                 ->disabledOn('edit')
+                ->live()
                 ->helperText('Deal yang masuk ke jenis "Deal" atau "Gagal" dianggap selesai.'),
+            TextInput::make('probability')
+                ->label('Peluang menang')
+                ->suffix('%')
+                ->integer()
+                ->minValue(0)
+                ->maxValue(100)
+                ->default(Stage::DEFAULT_PROBABILITY)
+                ->required()
+                ->visible(fn (Get $get): bool => in_array($get('type'), [StageType::Open, StageType::Open->value], true))
+                ->helperText('Dari 10 deal di tahap ini, kira-kira berapa yang jadi? 5 dari 10 berarti 50%. Dipakai untuk perkiraan omzet.'),
         ]);
     }
 
@@ -52,6 +64,7 @@ class StageResource extends Resource
             ->columns([
                 TextColumn::make('name')->label('Nama'),
                 TextColumn::make('type')->label('Jenis')->badge(),
+                TextColumn::make('probability')->label('Peluang menang')->suffix('%')->placeholder('–'),
                 TextColumn::make('deals_count')->label('Jumlah deal')->counts('deals'),
             ])
             ->defaultSort('position')

@@ -10,6 +10,7 @@ use App\Filament\Support\Fields;
 use App\Models\Contact;
 use App\Models\Deal;
 use App\Models\Stage;
+use App\Support\LocalTime;
 use App\Support\Rupiah;
 use BackedEnum;
 use Filament\Actions\BulkActionGroup;
@@ -85,7 +86,7 @@ class DealResource extends Resource
                 ->searchable()
                 ->preload(),
             Fields::rupiah('value')->label('Nilai'),
-            DatePicker::make('expected_close_date')->label('Perkiraan closing'),
+            DatePicker::make('expected_close_date')->label('Perkiraan closing')->helperText('Dipakai untuk perkiraan omzet.'),
             Select::make('stage_id')
                 ->label('Tahap')
                 ->options(fn (): array => Stage::orderBy('position')->pluck('name', 'id')->all())
@@ -140,6 +141,16 @@ class DealResource extends Resource
                     ->label('Penanggung jawab')
                     ->options(fn (): array => Fields::members())
                     ->visible(fn (): bool => (bool) auth()->user()->currentRole()?->managesAllRecords()),
+                SelectFilter::make('closing')
+                    ->label('Perkiraan closing')
+                    ->options(['undated' => 'Belum diisi', 'passed' => 'Lewat dari bulan sebelumnya'])
+                    ->query(fn (Builder $query, array $data) => $query->when($data['value'] ?? null, fn (Builder $query, string $value) => $query
+                        ->whereIn('stage_id', Stage::where('type', StageType::Open)->select('id'))
+                        ->when(
+                            $value === 'undated',
+                            fn (Builder $query) => $query->whereNull('expected_close_date'),
+                            fn (Builder $query) => $query->where('expected_close_date', '<', LocalTime::month().'-01'),
+                        ))),
                 ...CustomFields::filters(CustomFieldEntity::Deal),
                 TrashedFilter::make()->visible(fn (): bool => auth()->user()->can('restoreAny', Deal::class)),
             ])

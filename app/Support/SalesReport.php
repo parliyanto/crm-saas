@@ -9,6 +9,7 @@ use App\Models\Activity;
 use App\Models\Company;
 use App\Models\Contact;
 use App\Models\Deal;
+use App\Models\SalesTarget;
 use App\Models\Stage;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -23,7 +24,7 @@ class SalesReport
 {
     public const TREND_MONTHS = 6;
 
-    private const NO_OWNER = 'Tanpa penanggung jawab';
+    public const NO_OWNER = 'Tanpa penanggung jawab';
 
     private readonly ?int $ownerId;
 
@@ -46,6 +47,7 @@ class SalesReport
         $open = $this->sums(StageType::Open, $this->deals());
         $won = $this->sums(StageType::Won, $this->closedDeals());
         $lost = $this->sums(StageType::Lost, $this->closedDeals());
+        $targets = $this->targets();
         // reorder(): PostgreSQL menolak urutan bawaan overdue() pada query yang dikelompokkan.
         $overdue = $this->overdue()->reorder()->toBase()->selectRaw('owner_id, count(*) as total')->groupBy('owner_id')->pluck('total', 'owner_id');
 
@@ -54,6 +56,7 @@ class SalesReport
             'won' => $this->total($won),
             'lost' => $this->total($lost),
             'winRate' => $this->winRate($won->sum('deals'), $lost->sum('deals')),
+            'target' => $targets->sum(),
             'overdue' => (int) $overdue->sum(),
             'laterToday' => $this->activities()->dueToday()->where('due_at', '>=', now())->count(),
             'stages' => $this->stages->where('type', StageType::Open)->map(fn (Stage $stage): array => [
@@ -61,8 +64,23 @@ class SalesReport
                 ...$this->total($open->where('stage_id', $stage->id)),
             ])->values()->all(),
             'trend' => $this->trend(),
-            'team' => $this->seesEveryone() && $this->ownerId === null ? $this->team($open, $won, $lost, $overdue) : null,
+            'team' => $this->seesEveryone() && $this->ownerId === null ? $this->team($open, $won, $lost, $overdue, $targets) : null,
         ];
+    }
+
+    /** @return Collection<int|string, int> id penanggung jawab (kosong bila tanpa) => nilai deal menang */
+    public function wonByOwner(): Collection
+    {
+        return $this->sums(StageType::Won, $this->closedDeals())->groupBy('owner_id')->map(fn (Collection $rows): int => (int) $rows->sum('value'));
+    }
+
+    /** @return Collection<int, int> id orangnya => jumlah target semua bulan di dalam periode */
+    public function targets(): Collection
+    {
+        return SalesTarget::whereIn('month', $this->monthNames()->keys())
+            ->when($this->ownerId, fn (Builder $query, int $id) => $query->where('user_id', $id))
+            ->toBase()->selectRaw('user_id, sum(amount) as amount')->groupBy('user_id')->pluck('amount', 'user_id')
+            ->map(fn (int|string $amount): int => (int) $amount);
     }
 
     /** Jumlah deal yang selesai di dalam periode. */
@@ -263,12 +281,12 @@ class SalesReport
      *
      * @return list<array<string, mixed>>
      */
-    private function team(Collection $open, Collection $won, Collection $lost, Collection $overdue): array
+    private function team(Collection $open, Collection $won, Collection $lost, Collection $overdue, Collection $targets): array
     {
         $members = app(CurrentWorkspace::class)->get()->users()->orderBy('name')->get();
         $ids = $members->modelKeys();
 
-        $row = function (string $name, callable $belongs) use ($open, $won, $lost, $overdue): array {
+        $row = function (string $name, callable $belongs) use ($open, $won, $lost, $overdue, $targets): array {
             $mine = fn (Collection $rows): array => $this->total($rows->filter(fn (object $row): bool => $belongs($row->owner_id)));
             [$openTotal, $wonTotal, $lostTotal] = [$mine($open), $mine($won), $mine($lost)];
 
@@ -278,10 +296,11 @@ class SalesReport
                 'won' => $wonTotal,
                 'lost' => $lostTotal,
                 'winRate' => $this->winRate($wonTotal['deals'], $lostTotal['deals']),
+                'target' => $targets->filter(fn (int $amount, int $id): bool => $belongs($id))->sum(),
                 'overdue' => (int) $overdue->filter(fn (int $total, int|string $id): bool => $belongs($id === '' ? null : (int) $id))->sum(),
             ];
         };
-        $hasNumbers = fn (array $row): bool => $row['open']['deals'] + $row['won']['deals'] + $row['lost']['deals'] + $row['overdue'] > 0;
+        $hasNumbers = fn (array $row): bool => $row['open']['deals'] + $row['won']['deals'] + $row['lost']['deals'] + $row['overdue'] + $row['target'] > 0;
 
         return $members
             ->map(fn (User $member): array => [

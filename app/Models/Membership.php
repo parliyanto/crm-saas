@@ -36,7 +36,7 @@ class Membership extends Model
         });
     }
 
-    /** Mengeluarkan anggota; kontak, deal, dan penawaran miliknya dialihkan ke $heir. */
+    /** Mengeluarkan anggota; kontak, deal, penawaran, dan target miliknya dialihkan ke $heir. */
     public function removeAndTransferTo(User $heir): void
     {
         DB::transaction(function () use ($heir): void {
@@ -52,6 +52,13 @@ class Membership extends Model
             Activity::whereNull('completed_at')
                 ->where('owner_id', $this->user_id)
                 ->update(['owner_id' => $heir->getKey()]);
+
+            // Deal-nya pindah ke $heir, jadi targetnya juga, supaya jumlah tim tetap cocok.
+            foreach (SalesTarget::where('user_id', $this->user_id)->get() as $target) {
+                $existing = SalesTarget::where('user_id', $heir->getKey())->where('month', $target->month)->value('amount');
+                SalesTarget::set($heir->getKey(), [$target->month], (int) $existing + $target->amount);
+                $target->delete();
+            }
 
             Automation::where('user_id', $this->user_id)->update(['user_id' => $heir->getKey()]);
 

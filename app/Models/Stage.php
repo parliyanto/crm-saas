@@ -11,11 +11,21 @@ class Stage extends Model
 {
     use BelongsToWorkspace;
 
-    protected $fillable = ['name', 'type', 'position'];
+    public const DEFAULT_PROBABILITY = 50;
+
+    protected $fillable = ['name', 'type', 'position', 'probability'];
 
     protected function casts(): array
     {
-        return ['type' => StageType::class];
+        return ['type' => StageType::class, 'probability' => 'integer'];
+    }
+
+    protected static function booted(): void
+    {
+        // Peluang hanya berarti untuk deal yang masih berjalan.
+        static::saving(function (self $stage): void {
+            $stage->probability = $stage->type === StageType::Open ? $stage->probability ?? self::DEFAULT_PROBABILITY : null;
+        });
     }
 
     public function deals(): HasMany

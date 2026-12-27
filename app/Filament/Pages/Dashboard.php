@@ -138,6 +138,7 @@ class Dashboard extends BaseDashboard
             'isNew' => $ownerId === null && ! $report->hasDeals(),
             'overdue' => $report->overdue()->with(['contact', 'deal', 'owner'])->limit(self::OVERDUE_ROWS)->get()
                 ->map(fn (Activity $activity): array => ['activity' => $activity, 'url' => $this->recordUrl($activity)]),
+            'targetUrl' => Targets::getUrl(),
             'pipelineUrl' => Pipeline::getUrl($ownerId ? ['owner' => $ownerId] : []),
             // Daftar follow-up bawaannya milik sendiri, jadi pilihan orangnya ikut dikirim agar jumlahnya sama.
             'followUpUrl' => ActivityResource::getUrl('index', [

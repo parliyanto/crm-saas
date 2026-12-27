@@ -36,6 +36,23 @@ class LocalTime
         return self::now()->startOfMonth()->addMonths($offset)->utc();
     }
 
+    /** Bulan ini ditambah $offset, contoh: "2026-12". */
+    public static function month(int $offset = 0): string
+    {
+        return self::nextMonth(self::now()->format('Y-m'), $offset);
+    }
+
+    public static function nextMonth(string $month, int $offset = 1): string
+    {
+        return CarbonImmutable::parse("{$month}-01")->addMonths($offset)->format('Y-m');
+    }
+
+    /** "2026-12" menjadi "Desember 2026". */
+    public static function monthName(string $month): string
+    {
+        return CarbonImmutable::parse("{$month}-01")->translatedFormat('F Y');
+    }
+
     public static function yearStart(): CarbonImmutable
     {
         return self::now()->startOfYear()->utc();
