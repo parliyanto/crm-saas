@@ -34,6 +34,10 @@ class Stage extends Model
             return "Minimal harus ada satu tahap berjenis \"{$this->type->getLabel()}\".";
         }
 
+        if (Automation::where('stage_id', $this->id)->orWhere('target_stage_id', $this->id)->exists()) {
+            return 'Tahap ini dipakai di Otomatisasi. Ubah atau hapus aturannya dulu.';
+        }
+
         return null;
     }
 }

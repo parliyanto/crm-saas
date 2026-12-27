@@ -11,5 +11,8 @@ Schedule::command('crm:remind-billing')->timezone(config('crm.timezone'))->hourl
 
 Schedule::command('crm:check-payments')->everyTenMinutes()->withoutOverlapping(30);
 
+// Hanya di jam kerja, supaya pemberitahuannya tidak datang tengah malam.
+Schedule::command('crm:automate')->timezone(config('crm.timezone'))->hourly()->between('8:00', '20:00')->withoutOverlapping(30);
+
 // Dibaca crm:check.
 Schedule::call(fn () => Cache::forever(CheckRelease::HEARTBEAT, now()->timestamp))->everyMinute()->name('heartbeat');

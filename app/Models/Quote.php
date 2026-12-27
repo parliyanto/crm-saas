@@ -3,10 +3,12 @@
 namespace App\Models;
 
 use App\Enums\ActivityType;
+use App\Enums\AutomationTrigger;
 use App\Enums\QuoteStatus;
 use App\Enums\StageType;
 use App\Models\Concerns\BelongsToWorkspace;
 use App\Models\Concerns\HasOwner;
+use App\Support\AutomationRunner;
 use App\Support\LocalTime;
 use App\Support\Phone;
 use App\Support\QuoteTotals;
@@ -221,6 +223,10 @@ class Quote extends Model
             if ($status !== QuoteStatus::Sent) {
                 $result = $status === QuoteStatus::Draft ? 'Penawaran direvisi' : "Penawaran {$status->getLabel()}";
                 $this->activities()->whereNull('completed_at')->get()->each->complete($result);
+            }
+
+            if (($trigger = AutomationTrigger::forQuote($status)) && $this->deal) {
+                AutomationRunner::fire($trigger, $this->deal);
             }
         });
     }

@@ -91,7 +91,7 @@ Tombol "Unduh laporan" di dashboard, khusus manajer dan admin. Rentang tanggalny
 |---|---|---|---|
 | Kontak, deal, penawaran, dan follow-up | miliknya | semua | semua |
 | Menghapus data | – | ya | ya |
-| Mengubah dan mengimpor katalog produk, tahap pipeline, kolom tambahan, dan balasan cepat | – | ya | ya |
+| Mengubah dan mengimpor katalog produk, tahap pipeline, kolom tambahan, otomatisasi, dan balasan cepat | – | ya | ya |
 | Tim, undangan, profil perusahaan | – | – | ya |
 
 ## Follow-up
@@ -126,6 +126,19 @@ Buat dari halaman deal lewat tombol "Buat penawaran". Alurnya: draf, terkirim, l
 - Setelah dikirim, isinya terkunci. "Revisi" mengembalikannya ke draf dan mematikan tautan pelanggan.
 - Kop, PPN, dan syarat awal diatur admin di Profil perusahaan (menu nama perusahaan di kiri atas).
 - Tautan pelanggan memakai `APP_URL`. Selama isinya `localhost`, tautan hanya bisa dibuka di laptop ini.
+
+## Otomatisasi
+
+Pengaturan > Otomatisasi, khusus manajer dan admin, tapi berlaku untuk data semua anggota. Tiap aturan berbentuk "kalau ... maka ...", paling banyak 50 per perusahaan.
+
+- **Kalau**: deal masuk ke suatu tahap, deal tidak pindah tahap selama beberapa hari, ada kontak baru, atau penawaran dikirim, disetujui, atau ditolak. Bisa dibatasi menurut nilai deal atau sumber kontak.
+- **Maka**: buat follow-up, kirim pemberitahuan lonceng, pindahkan deal, atau beri tag pada kontaknya.
+- Satu aturan satu tindakan. Untuk dua tindakan, buat dua aturan dengan "kalau" yang sama.
+- "Riwayat" di tiap aturan menunjukkan apa yang dijalankan, dilewati, atau gagal selama 90 hari terakhir.
+- Deal hanya dipindah maju, dan yang sudah selesai tidak dipindah. Follow-up yang sama tidak dibuat dua kali selama yang lama belum dikerjakan.
+- Tanpa penanggung jawab (misalnya kontak baru dari WhatsApp), follow-up dan pemberitahuannya diberikan ke admin.
+- Kontak dari impor Excel tidak memicu aturan.
+- Aturan deal yang diam dicek tiap jam, pukul 08.00-20.00 WIB, oleh scheduler. Aturan lain langsung jalan.
 
 ## Kolom tambahan
 

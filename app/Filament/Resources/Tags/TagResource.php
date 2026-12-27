@@ -2,11 +2,13 @@
 
 namespace App\Filament\Resources\Tags;
 
+use App\Models\Automation;
 use App\Models\Tag;
 use BackedEnum;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -43,7 +45,12 @@ class TagResource extends Resource
                 TextColumn::make('contacts_count')->label('Dipakai di kontak')->counts('contacts')->sortable(),
             ])
             ->defaultSort('name')
-            ->recordActions([EditAction::make(), DeleteAction::make()])
+            ->recordActions([EditAction::make(), DeleteAction::make()->before(function (Tag $record, DeleteAction $action): void {
+                if (Automation::where('tag_id', $record->id)->exists()) {
+                    Notification::make()->danger()->title('Tag tidak bisa dihapus')->body('Tag ini dipakai di Otomatisasi. Ubah atau hapus aturannya dulu.')->send();
+                    $action->cancel();
+                }
+            })])
             ->emptyStateHeading('Belum ada tag');
     }
 

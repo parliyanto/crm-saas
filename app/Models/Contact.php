@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use App\Enums\AutomationTrigger;
 use App\Enums\LeadSource;
 use App\Models\Concerns\BelongsToWorkspace;
 use App\Models\Concerns\HasCustomFields;
 use App\Models\Concerns\HasOwner;
+use App\Support\AutomationRunner;
 use App\Support\Phone;
 use Database\Factories\ContactFactory;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -28,6 +30,11 @@ class Contact extends Model
     protected function casts(): array
     {
         return ['source' => LeadSource::class];
+    }
+
+    protected static function booted(): void
+    {
+        static::created(fn (self $contact) => AutomationRunner::fire(AutomationTrigger::ContactCreated, $contact));
     }
 
     protected function workspaceReferences(): array

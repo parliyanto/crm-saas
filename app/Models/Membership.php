@@ -53,6 +53,8 @@ class Membership extends Model
                 ->where('owner_id', $this->user_id)
                 ->update(['owner_id' => $heir->getKey()]);
 
+            Automation::where('user_id', $this->user_id)->update(['user_id' => $heir->getKey()]);
+
             $this->delete();
         });
     }

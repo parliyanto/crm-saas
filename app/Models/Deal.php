@@ -2,9 +2,11 @@
 
 namespace App\Models;
 
+use App\Enums\AutomationTrigger;
 use App\Models\Concerns\BelongsToWorkspace;
 use App\Models\Concerns\HasCustomFields;
 use App\Models\Concerns\HasOwner;
+use App\Support\AutomationRunner;
 use Database\Factories\DealFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -32,6 +34,7 @@ class Deal extends Model
             'position' => 'float',
             'expected_close_date' => 'date',
             'closed_at' => 'datetime',
+            'stage_changed_at' => 'datetime',
         ];
     }
 
@@ -41,6 +44,8 @@ class Deal extends Model
             if (! $deal->isDirty('stage_id')) {
                 return;
             }
+
+            $deal->stage_changed_at = now();
 
             // Tanggal penutupan mengikuti jenis tahap, tidak diisi manual.
             $types = Stage::withoutGlobalScopes()->findMany(array_filter([$deal->stage_id, $deal->getOriginal('stage_id')]))->pluck('type', 'id');
@@ -56,6 +61,14 @@ class Deal extends Model
             // Deal yang baru masuk ke suatu tahap tampil paling atas.
             if (! $deal->isDirty('position')) {
                 $deal->position = self::topPosition($deal->stage_id);
+            }
+        });
+
+        static::created(fn (self $deal) => AutomationRunner::fire(AutomationTrigger::DealStage, $deal));
+
+        static::updated(function (self $deal): void {
+            if ($deal->wasChanged('stage_id')) {
+                AutomationRunner::fire(AutomationTrigger::DealStage, $deal);
             }
         });
     }

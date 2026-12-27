@@ -9,6 +9,7 @@ use App\Models\Contact;
 use App\Models\CustomField;
 use App\Models\Tag;
 use App\Models\User;
+use App\Support\AutomationRunner;
 use App\Support\Phone;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -128,7 +129,8 @@ class ContactImporter extends Importer
      */
     public function run(array $entries): void
     {
-        DB::transaction(function () use ($entries): void {
+        // Ribuan kontak lama yang dipindahkan bukan prospek baru, jadi tidak memicu aturan otomatis.
+        AutomationRunner::mute(fn () => DB::transaction(function () use ($entries): void {
             $companies = Company::pluck('id', 'name')->mapWithKeys(fn (int $id, string $name) => [Str::lower($name) => $id])->all();
             $tags = Tag::pluck('id', 'name')->mapWithKeys(fn (int $id, string $name) => [Str::lower($name) => $id])->all();
 
@@ -171,7 +173,7 @@ class ContactImporter extends Importer
                     $entry['status'] === 'new' ? $contact->tags()->attach($tagIds) : $contact->tags()->syncWithoutDetaching($tagIds);
                 }
             }
-        });
+        }));
     }
 
     /**
