@@ -1,0 +1,176 @@
+<?php
+
+namespace App\Filament\Resources\Deals;
+
+use App\Enums\StageType;
+use App\Filament\Resources\Activities\RelationManagers\ActivitiesRelationManager;
+use App\Filament\Support\Fields;
+use App\Models\Contact;
+use App\Models\Deal;
+use App\Models\Stage;
+use App\Support\Rupiah;
+use BackedEnum;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\EditAction;
+use Filament\Actions\RestoreAction;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Resources\Resource;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TrashedFilter;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
+use UnitEnum;
+
+class DealResource extends Resource
+{
+    protected static ?string $model = Deal::class;
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBriefcase;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Penjualan';
+
+    protected static ?int $navigationSort = 2;
+
+    protected static ?string $modelLabel = 'deal';
+
+    protected static ?string $pluralModelLabel = 'deal';
+
+    protected static ?string $navigationLabel = 'Daftar deal';
+
+    protected static ?string $recordTitleAttribute = 'title';
+
+    public static function form(Schema $schema): Schema
+    {
+        return $schema->columns(2)->components([
+            TextInput::make('title')
+                ->label('Judul')
+                ->placeholder('Contoh: Pengadaan 10 mesin kasir')
+                ->required()
+                ->maxLength(255)
+                ->columnSpanFull(),
+            Select::make('contact_id')
+                ->label('Kontak')
+                ->relationship(
+                    'contact',
+                    'name',
+                    fn (Builder $query, ?Deal $record) => Fields::visibleOrSelected($record?->contact_id)($query),
+                )
+                ->searchable(['name', 'phone', 'email'])
+                ->preload()
+                ->live()
+                ->afterStateUpdated(function (?string $state, Get $get, Set $set): void {
+                    if ($state && blank($get('company_id'))) {
+                        $set('company_id', Contact::find($state)?->company_id);
+                    }
+                })
+                ->createOptionForm([
+                    TextInput::make('name')->label('Nama')->required()->maxLength(255),
+                    Fields::phone(),
+                ]),
+            Select::make('company_id')
+                ->label('Perusahaan')
+                ->relationship('company', 'name')
+                ->searchable()
+                ->preload(),
+            Fields::rupiah('value')->label('Nilai'),
+            DatePicker::make('expected_close_date')->label('Perkiraan closing'),
+            Select::make('stage_id')
+                ->label('Tahap')
+                ->options(fn (): array => Stage::orderBy('position')->pluck('name', 'id')->all())
+                ->default(fn () => Stage::orderBy('position')->value('id'))
+                ->selectablePlaceholder(false)
+                ->live()
+                ->required(),
+            Fields::owner(),
+            TextInput::make('lost_reason')
+                ->label('Alasan gagal')
+                ->placeholder('Contoh: harga, pilih kompetitor, belum butuh')
+                ->maxLength(255)
+                ->columnSpanFull()
+                ->visible(fn (Get $get): bool => Stage::find($get('stage_id'))?->type === StageType::Lost),
+            Textarea::make('notes')->label('Catatan')->rows(3)->maxLength(5000)->columnSpanFull(),
+        ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->columns([
+                TextColumn::make('title')->label('Judul')->searchable()->sortable()->wrap(),
+                TextColumn::make('contact.name')
+                    ->label('Kontak')
+                    ->description(fn (Deal $record): ?string => $record->company?->name)
+                    ->searchable()
+                    ->placeholder('–'),
+                TextColumn::make('value')
+                    ->label('Nilai')
+                    ->formatStateUsing(fn (int $state): string => Rupiah::format($state))
+                    ->alignEnd()
+                    ->sortable(),
+                TextColumn::make('stage.name')
+                    ->label('Tahap')
+                    ->badge()
+                    ->color(fn (Deal $record): string => $record->stage->type->getColor()),
+                TextColumn::make('owner.name')->label('Penanggung jawab')->toggleable()->placeholder('–'),
+                TextColumn::make('expected_close_date')->label('Perkiraan closing')->date('j M Y')
+                    ->sortable(query: fn (Builder $query, string $direction) => $query->orderByRaw('expected_close_date '.($direction === 'desc' ? 'desc' : 'asc').' nulls last'))
+                    ->placeholder('–'),
+            ])
+            ->defaultSort('created_at', 'desc')
+            ->filters([
+                SelectFilter::make('stage_id')
+                    ->label('Tahap')
+                    ->options(fn (): array => Stage::orderBy('position')->pluck('name', 'id')->all())
+                    ->multiple(),
+                SelectFilter::make('owner_id')
+                    ->label('Penanggung jawab')
+                    ->options(fn (): array => Fields::members())
+                    ->visible(fn (): bool => (bool) auth()->user()->currentRole()?->managesAllRecords()),
+                TrashedFilter::make()->visible(fn (): bool => auth()->user()->can('restoreAny', Deal::class)),
+            ])
+            ->recordActions([
+                EditAction::make(),
+                RestoreAction::make(),
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([DeleteBulkAction::make()]),
+            ])
+            ->emptyStateHeading('Belum ada deal');
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()
+            ->with(['stage', 'contact', 'company', 'owner'])
+            ->visibleTo(auth()->user());
+    }
+
+    public static function getRecordRouteBindingEloquentQuery(): Builder
+    {
+        return self::getEloquentQuery()->withoutGlobalScope(SoftDeletingScope::class);
+    }
+
+    public static function getRelations(): array
+    {
+        return [ActivitiesRelationManager::class, RelationManagers\QuotesRelationManager::class];
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => Pages\ListDeals::route('/'),
+            'create' => Pages\CreateDeal::route('/create'),
+            'edit' => Pages\EditDeal::route('/{record}/edit'),
+        ];
+    }
+}

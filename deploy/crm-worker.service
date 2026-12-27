@@ -1,0 +1,15 @@
+# /etc/systemd/system/crm-worker.service: mengirim email dan memproses pesan WhatsApp di antrean.
+[Unit]
+Description=CRM queue worker
+After=network.target postgresql.service
+
+[Service]
+User=crm
+Group=crm
+WorkingDirectory=/var/www/crm
+ExecStart=/usr/bin/php8.4 artisan queue:work --tries=3 --backoff=60 --max-time=3600 --sleep=3
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

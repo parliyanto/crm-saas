@@ -1,0 +1,75 @@
+<?php
+
+namespace App\Filament\Resources\Stages;
+
+use App\Enums\StageType;
+use App\Models\Stage;
+use BackedEnum;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\EditAction;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
+use Filament\Resources\Resource;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Table;
+use UnitEnum;
+
+class StageResource extends Resource
+{
+    protected static ?string $model = Stage::class;
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedQueueList;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Pengaturan';
+
+    protected static ?int $navigationSort = 1;
+
+    protected static ?string $modelLabel = 'tahap pipeline';
+
+    protected static ?string $pluralModelLabel = 'tahap pipeline';
+
+    public static function form(Schema $schema): Schema
+    {
+        return $schema->columns(1)->components([
+            TextInput::make('name')->label('Nama')->required()->maxLength(50)->scopedUnique(ignoreRecord: true),
+            Select::make('type')
+                ->label('Jenis')
+                ->options(StageType::class)
+                ->default(StageType::Open)
+                ->required()
+                // Mengubah jenis akan mengacaukan status deal yang sudah ada di dalamnya.
+                ->disabledOn('edit')
+                ->helperText('Deal yang masuk ke jenis "Deal" atau "Gagal" dianggap selesai.'),
+        ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->columns([
+                TextColumn::make('name')->label('Nama'),
+                TextColumn::make('type')->label('Jenis')->badge(),
+                TextColumn::make('deals_count')->label('Jumlah deal')->counts('deals'),
+            ])
+            ->defaultSort('position')
+            ->reorderable('position')
+            ->paginated(false)
+            ->recordActions([
+                EditAction::make(),
+                DeleteAction::make()->before(function (Stage $record, DeleteAction $action): void {
+                    if ($reason = $record->deletionBlocker()) {
+                        Notification::make()->danger()->title('Tahap tidak bisa dihapus')->body($reason)->send();
+                        $action->cancel();
+                    }
+                }),
+            ]);
+    }
+
+    public static function getPages(): array
+    {
+        return ['index' => Pages\ManageStages::route('/')];
+    }
+}

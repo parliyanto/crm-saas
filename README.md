@@ -1,0 +1,157 @@
+# CRM
+
+CRM untuk banyak perusahaan (SaaS): kontak, perusahaan, dan pipeline penjualan, dengan data tiap perusahaan terpisah.
+
+## Menjalankan di laptop
+
+    .\crm serve
+
+Buka http://localhost:8100. Email (misalnya undangan) tidak benar-benar terkirim; isinya ada di `storage/logs/laravel.log`.
+
+Akun contoh, semua dengan password `password`:
+
+| Email | Peran |
+|---|---|
+| admin@demo.test | Admin, Maju Jaya |
+| manajer@demo.test | Manajer, Maju Jaya |
+| sales@demo.test | Sales, Maju Jaya |
+| admin@sebelah.test | Admin, Toko Sebelah |
+| pemilik@demo.test | Pemilik CRM, masuk lewat `/pemilik` |
+
+Mengulang data contoh dari awal (menghapus semua isi database): `.\crm migrate:fresh --seed`
+
+## Panel pemilik
+
+http://localhost:8100/pemilik, untuk penjual CRM: daftar perusahaan yang mendaftar, jumlah pengguna dan datanya, serta kapan terakhir dipakai. Isi data pelanggan (nama kontak, deal, penawaran) tidak ditampilkan.
+
+Aksesnya hanya bisa diberikan dari server, untuk akun yang sudah terdaftar:
+
+    .\crm crm:owner email@anda.com
+    .\crm crm:owner email@anda.com --revoke
+
+- **Nonaktifkan** menutup CRM untuk semua anggota perusahaan itu (termasuk tab yang sudah terbuka), tautan penawaran, undangan, dan pengingatnya. Data tidak dihapus dan bisa diaktifkan lagi.
+- Kontak yang tampil di halaman penutupan diatur di `CRM_SUPPORT_CONTACT`.
+- "Terakhir dipakai" dicatat saat halaman dibuka, paling sering sekali per 10 menit.
+
+## Paket dan langganan
+
+Pelanggan membayar online (lihat bagian berikutnya), atau lewat transfer yang dicatat pemilik di panel: Perusahaan > Catat pembayaran.
+
+- Perusahaan baru mendapat masa coba 14 hari tanpa batas pengguna (`CRM_TRIAL_DAYS`).
+- Lewat jatuh tempo, pelanggan berbayar diberi kelonggaran 3 hari (`CRM_GRACE_DAYS`), lalu aksesnya tertutup sendiri. Masa coba tertutup sehari setelah tanggal terakhirnya.
+- Pembayaran menyambung masa aktif yang masih berjalan. Kalau aksesnya sudah tertutup, dihitung dari hari pembayaran dicatat.
+- **Naik paket** langsung mengganti paket tanpa mengubah tanggal berakhir. Biayanya selisih harga dikali sisa masa aktif. Contoh: dari Rp 149.000 ke Rp 349.000 dengan sisa 3 bulan, bayarnya Rp 600.000. Yang dipakai harga paket saat ini, bukan harga saat pelanggan dulu membayar.
+- Selisih yang dibayar lewat transfer dicatat di Perusahaan > menu titik tiga > Naikkan paket. Jangan memakai "Catat pembayaran" untuk ini, karena sisa masa aktifnya ikut naik paket tanpa dibayar.
+- "Atur langganan" mengubah tanggal tanpa pembayaran, misalnya memperpanjang masa coba. Tanggal kosong berarti tanpa batas waktu.
+- Salah catat dibatalkan di menu Pembayaran; hanya pembayaran terakhir tiap perusahaan yang bisa.
+- Batas pengguna menghitung anggota dan undangan yang belum diterima. Yang sudah bergabung tidak dikeluarkan walau melebihi batas.
+- Cara membayar lewat transfer yang dilihat pelanggan diatur di `CRM_PAYMENT_INFO`.
+- Perusahaan yang ada sebelum fitur ini dibuat berstatus tanpa batas.
+
+## Pembayaran online
+
+Admin perusahaan memilih paket dan lama langganan di halaman Langganan, atau di halaman penutupan kalau aksesnya sudah berakhir, lalu membayar di halaman Midtrans. Masa aktifnya bertambah sendiri begitu uang masuk. Semua tagihan ada di `/pemilik` > Pembayaran online.
+
+| Pengaturan | Yang terjadi |
+|---|---|
+| Laptop, `MIDTRANS_SERVER_KEY` kosong | Halaman bayar contoh, tanpa akun Midtrans |
+| Laptop, kunci sandbox | Halaman Midtrans asli dengan uang percobaan |
+| Server, kunci production dan `MIDTRANS_PRODUCTION=true` | Uang sungguhan |
+| Server, kunci kosong atau sandbox | Tidak ditawarkan; pelanggan hanya melihat `CRM_PAYMENT_INFO` |
+
+- Tagihan berlaku 24 jam. Satu perusahaan hanya punya satu tagihan yang menunggu.
+- **Naik paket** bisa kapan saja dengan membayar selisihnya (lihat Paket dan langganan). Pindah ke paket lebih murah baru bisa mulai 7 hari sebelum masa aktif berakhir.
+- Kalau langganannya berubah sebelum tagihan naik paket dibayar, paketnya tidak diganti otomatis dan pemilik diberi tahu, karena biayanya sudah tidak cocok.
+- Paket dengan batas pengguna di bawah jumlah anggota tidak bisa dipilih.
+- Notifikasi yang tidak sampai disusul oleh `crm:check-payments` tiap 10 menit. Di laptop, ini juga jalan kalau `.\crm schedule:work` menyala.
+- Pengembalian dana, kartu yang dicurigai, dan pembayaran yang tidak cocok tidak diproses otomatis. Pemilik mendapat email dan tandanya muncul di menu.
+- DANA, OVO, dan paylater tidak ditawarkan.
+
+## Dashboard
+
+Halaman pertama setelah masuk. Sales melihat angkanya sendiri; manajer dan admin melihat semua, dan bisa memilih satu orang.
+
+- **Menang** dan **gagal** dihitung dari tanggal deal pindah ke tahap itu, sesuai periode yang dipilih (batas bulan memakai WIB).
+- **Deal berjalan** dan **follow-up terlambat** selalu keadaan saat ini, tidak ikut periode.
+- **Tingkat menang** = deal menang dibagi semua deal yang sudah selesai (menang dan gagal).
+
+## Peran
+
+| | Sales | Manajer | Admin |
+|---|---|---|---|
+| Kontak, deal, penawaran, dan follow-up | miliknya | semua | semua |
+| Menghapus data | – | ya | ya |
+| Tahap pipeline | – | ya | ya |
+| Tim, undangan, profil perusahaan | – | – | ya |
+
+## Follow-up
+
+Halaman Follow-up berisi yang harus dikerjakan hari ini, termasuk yang terlambat. Angka merah di menu selalu terbaru.
+
+Notifikasi lonceng saat jatuh tempo dikirim oleh scheduler. Di laptop, jalankan di jendela PowerShell kedua:
+
+    .\crm schedule:work
+
+## Chat WhatsApp
+
+Memakai API resmi Meta (WhatsApp Cloud API). Tiap perusahaan menghubungkan nomornya sendiri lewat app Meta miliknya, di Pengaturan > WhatsApp; langkahnya tertulis di halaman itu. Biaya pesan ditagih Meta langsung ke perusahaan tersebut.
+
+Mencoba di laptop: Pengaturan > WhatsApp > "Coba dengan nomor contoh". Menerima pesan sungguhan butuh alamat https, jadi baru bisa di server.
+
+- Nomor yang dihubungkan tidak bisa lagi dipakai di aplikasi WhatsApp.
+- Nomor baru otomatis menjadi kontak tanpa penanggung jawab. Semua sales melihatnya, dan yang pertama membalas menjadi penanggung jawabnya.
+- Pesan bebas hanya bisa dikirim dalam 24 jam sejak pesan terakhir pelanggan. Setelah itu harus template yang disetujui Meta; template dengan gambar atau isian di tombol belum didukung.
+- Foto (JPG, PNG, WebP), video MP4, PDF, Word, Excel, PowerPoint, dan TXT dikirim lewat ikon penjepit, atau ditempel dengan Ctrl+V. Paling banyak 10 berkas sekali kirim, masing-masing 16 MB; foto di atas 5 MB dikecilkan otomatis. Teksnya menjadi keterangan berkas pertama.
+- Berkas juga hanya bisa dikirim dalam 24 jam sejak pesan terakhir pelanggan. Pesan suara belum bisa dikirim dari CRM.
+- Foto, video, suara, dan dokumen dari pelanggan bisa dibuka, maksimal 25 MB per berkas.
+- Penawaran dikirim sebagai PDF langsung dari nomor perusahaan kalau chat-nya masih dalam 24 jam. Selain itu, WhatsApp di perangkat yang dibuka dan hanya tautannya yang terkirim.
+- Perusahaan yang aksesnya tertutup tetap menerima pesan, supaya tidak ada yang hilang setelah membayar.
+
+## Penawaran
+
+Buat dari halaman deal lewat tombol "Buat penawaran". Alurnya: draf, terkirim, lalu disetujui atau ditolak.
+
+- Setelah dikirim, isinya terkunci. "Revisi" mengembalikannya ke draf dan mematikan tautan pelanggan.
+- Kop, PPN, dan syarat awal diatur admin di Profil perusahaan (menu nama perusahaan di kiri atas).
+- Tautan pelanggan memakai `APP_URL`. Selama isinya `localhost`, tautan hanya bisa dibuka di laptop ini.
+
+## Impor kontak
+
+Kontak > Impor dari Excel. Menerima `.xlsx` dan CSV, maksimal 2.000 baris dan 5 MB; `.xls` lama harus disimpan ulang sebagai `.xlsx`.
+
+- Kolom dicocokkan otomatis dan bisa diubah. Hasilnya diperiksa dulu, baru disimpan.
+- Kontak dobel dikenali dari nomor telepon, lalu email. Bawaannya dilewati; bisa juga dipakai untuk mengisi kolom yang masih kosong.
+- Baris yang tidak masuk bisa diunduh beserta alasannya selama 1 jam.
+- Kontak yang diimpor sales selalu menjadi miliknya. File unggahan dihapus setelah impor berhasil.
+- Impor 2.000 baris butuh sekitar 11 detik di laptop, jadi batas waktu server web minimal 60 detik.
+
+## Email
+
+Dikirim ke admin perusahaan 7 hari dan 1 hari sebelum masa aktif berakhir, saat masuk masa kelonggaran, dan saat aksesnya tertutup. Masing-masing sekali; setelah pembayaran dicatat, hitungannya mulai lagi. Perusahaan yang dinonaktifkan atau tanpa batas waktu tidak dikirimi.
+
+Untuk pembayaran online, admin mendapat bukti pembayaran, dan pemilik CRM mendapat email kalau ada yang perlu diperiksa.
+
+Selain itu ada email undangan, verifikasi pendaftar, dan atur ulang kata sandi.
+
+## Verifikasi dua langkah
+
+Semua pengguna bisa memasangnya di menu Profil, memakai Google Authenticator atau sejenisnya. Untuk pemilik CRM wajib, kecuali `CRM_OWNER_2FA=false` (hanya untuk mencoba di laptop).
+
+HP hilang: masuk memakai kode pemulihan, atau jalankan `php artisan crm:reset-2fa email@anda.com` di server.
+
+## Tes
+
+    .\crm test --parallel
+
+Bawaannya memakai SQLite, sedangkan server memakai PostgreSQL. Sebelum memasang versi baru yang mengubah query, jalankan juga di PostgreSQL. Salinan portabelnya ada di `.tools\pgsql`:
+
+    .tools\pgsql\bin\pg_ctl -D .tools\pgsql-data -o "-p 55440" -l .tools\pgsql.log start
+    $env:DB_CONNECTION='pgsql'; $env:DB_PORT='55440'; $env:DB_USERNAME='crm'; $env:DB_DATABASE='crm_test'
+    .\crm test --parallel
+    .tools\pgsql\bin\pg_ctl -D .tools\pgsql-data stop
+
+Tutup jendela PowerShell itu setelahnya, supaya pengaturan databasenya tidak terbawa ke perintah lain.
+
+## Rilis
+
+Langkahnya ada di [PASANG-DI-SERVER.md](PASANG-DI-SERVER.md). `php artisan crm:check` memeriksa apakah semua pengaturan server sudah benar.

@@ -1,0 +1,61 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\LeadSource;
+use App\Models\Concerns\BelongsToWorkspace;
+use App\Models\Concerns\HasOwner;
+use App\Support\Phone;
+use Database\Factories\ContactFactory;
+use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+class Contact extends Model
+{
+    /** @use HasFactory<ContactFactory> */
+    use BelongsToWorkspace, HasFactory, HasOwner, SoftDeletes;
+
+    protected $fillable = [
+        'company_id', 'owner_id', 'name', 'job_title', 'phone', 'email', 'source', 'notes',
+    ];
+
+    protected function casts(): array
+    {
+        return ['source' => LeadSource::class];
+    }
+
+    protected function workspaceReferences(): array
+    {
+        return ['company_id' => 'companies', 'owner_id' => 'memberships'];
+    }
+
+    protected function phone(): Attribute
+    {
+        return Attribute::set(fn (?string $value) => Phone::normalize($value));
+    }
+
+    public function company(): BelongsTo
+    {
+        return $this->belongsTo(Company::class);
+    }
+
+    public function activities(): HasMany
+    {
+        return $this->hasMany(Activity::class);
+    }
+
+    public function deals(): HasMany
+    {
+        return $this->hasMany(Deal::class);
+    }
+
+    public function tags(): BelongsToMany
+    {
+        return $this->belongsToMany(Tag::class)->using(ContactTag::class);
+    }
+}

@@ -1,0 +1,240 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\ActivityType;
+use App\Enums\QuoteStatus;
+use App\Enums\StageType;
+use App\Models\Concerns\BelongsToWorkspace;
+use App\Models\Concerns\HasOwner;
+use App\Support\LocalTime;
+use App\Support\Phone;
+use App\Support\QuoteTotals;
+use App\Support\Rupiah;
+use Database\Factories\QuoteFactory;
+use DomainException;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+class Quote extends Model
+{
+    /** @use HasFactory<QuoteFactory> */
+    use BelongsToWorkspace, HasFactory, HasOwner, SoftDeletes;
+
+    public const VALID_DAYS = 14;
+
+    public const FOLLOW_UP_DAYS = 3;
+
+    protected $fillable = [
+        'deal_id', 'contact_id', 'company_id', 'owner_id', 'issued_at', 'valid_until',
+        'discount', 'tax_rate', 'notes', 'terms',
+    ];
+
+    protected $attributes = ['status' => 'draft', 'discount' => 0, 'tax_rate' => 0];
+
+    protected $hidden = ['public_token'];
+
+    protected function casts(): array
+    {
+        return [
+            'status' => QuoteStatus::class,
+            'issued_at' => 'date',
+            'valid_until' => 'date',
+            'subtotal' => 'integer',
+            'discount' => 'integer',
+            'tax_rate' => 'decimal:2',
+            'tax' => 'integer',
+            'total' => 'integer',
+            'sent_at' => 'datetime',
+            'responded_at' => 'datetime',
+        ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (self $quote): void {
+            $quote->issued_at ??= today(config('crm.timezone'))->toDateString();
+            $quote->valid_until ??= $quote->issued_at->copy()->addDays(self::VALID_DAYS);
+            $quote->public_token = Str::random(40);
+            $quote->assignNumber();
+        });
+
+        static::saved(function (self $quote): void {
+            if ($quote->wasRecentlyCreated || $quote->wasChanged(['discount', 'tax_rate'])) {
+                self::recalculate($quote->getKey());
+            }
+        });
+    }
+
+    protected function workspaceReferences(): array
+    {
+        return [
+            'deal_id' => 'deals',
+            'contact_id' => 'contacts',
+            'company_id' => 'companies',
+            'owner_id' => 'memberships',
+        ];
+    }
+
+    public function items(): HasMany
+    {
+        return $this->hasMany(QuoteItem::class)->orderBy('position')->orderBy('id');
+    }
+
+    public function activities(): HasMany
+    {
+        return $this->hasMany(Activity::class);
+    }
+
+    // Penawaran lama tetap harus terbaca walau kontak atau deal-nya sudah dihapus.
+    public function deal(): BelongsTo
+    {
+        return $this->belongsTo(Deal::class)->withTrashed();
+    }
+
+    public function contact(): BelongsTo
+    {
+        return $this->belongsTo(Contact::class)->withTrashed();
+    }
+
+    public function company(): BelongsTo
+    {
+        return $this->belongsTo(Company::class)->withTrashed();
+    }
+
+    /** Menghitung ulang dari isi database, bukan dari objek yang mungkin sudah usang. */
+    public static function recalculate(int $id): void
+    {
+        $quote = self::withTrashed()->findOrFail($id);
+        $totals = QuoteTotals::from($quote->items()->pluck('line_total'), $quote->discount, $quote->tax_rate);
+
+        self::withTrashed()->whereKey($id)->update([
+            'subtotal' => $totals->subtotal,
+            'tax' => $totals->tax,
+            'total' => $totals->total,
+        ]);
+    }
+
+    public function isExpired(): bool
+    {
+        return $this->status === QuoteStatus::Sent
+            && $this->valid_until->toDateString() < today(config('crm.timezone'))->toDateString();
+    }
+
+    /** @param bool $followUp jadwalkan follow-up untuk menanyakan keputusan pelanggan */
+    public function markSent(bool $followUp = false): void
+    {
+        if ($this->status === QuoteStatus::Sent) {
+            return;
+        }
+
+        DB::transaction(function () use ($followUp): void {
+            $this->transitionTo(QuoteStatus::Sent, ['sent_at' => now()]);
+
+            if ($followUp) {
+                $this->activities()->create([
+                    'deal_id' => $this->deal_id,
+                    'contact_id' => $this->contact_id,
+                    'owner_id' => $this->owner_id,
+                    'type' => ActivityType::WhatsApp,
+                    'title' => "Tanya keputusan penawaran {$this->number}",
+                    'due_at' => LocalTime::inDays(self::FOLLOW_UP_DAYS),
+                ]);
+            }
+        });
+    }
+
+    /** Kembali jadi draf. Tautan pelanggan mati sampai penawaran dikirim lagi. */
+    public function revise(): void
+    {
+        $this->transitionTo(QuoteStatus::Draft, ['sent_at' => null, 'responded_at' => null]);
+    }
+
+    public function reject(): void
+    {
+        $this->transitionTo(QuoteStatus::Rejected, ['responded_at' => now()]);
+    }
+
+    public function accept(bool $closeDeal): void
+    {
+        DB::transaction(function () use ($closeDeal): void {
+            $this->transitionTo(QuoteStatus::Accepted, ['responded_at' => now()]);
+
+            $won = $closeDeal ? Stage::where('type', StageType::Won)->orderBy('position')->first() : null;
+
+            if ($won && $this->deal) {
+                $this->deal->value = $this->total;
+                $this->deal->stage_id === $won->id ? $this->deal->save() : $this->deal->moveTo($won);
+            }
+        });
+    }
+
+    public function publicUrl(): string
+    {
+        return route('quotes.public', $this->public_token);
+    }
+
+    /** Dibuka pelanggan tanpa login, jadi belum ada workspace aktif. Draf tidak bisa dibuka. */
+    public static function findPublic(string $token): ?self
+    {
+        return self::withoutGlobalScopes()
+            ->with('workspace')
+            ->where('public_token', $token)
+            ->where('status', '!=', QuoteStatus::Draft)
+            ->whereNull('deleted_at')
+            ->whereHas('workspace', fn (Builder $query) => $query->accessible())
+            ->first();
+    }
+
+    public function whatsappMessage(): string
+    {
+        return "Halo {$this->contact?->name},\n\n"
+            ."Berikut penawaran {$this->number} dari {$this->workspace->name} senilai ".Rupiah::format($this->total)
+            .", berlaku sampai {$this->valid_until->translatedFormat('j F Y')}:\n{$this->publicUrl()}\n\n"
+            .'Silakan kabari kami kalau ada pertanyaan. Terima kasih.';
+    }
+
+    public function whatsappUrl(string $message): ?string
+    {
+        $url = Phone::whatsappUrl($this->contact?->phone);
+
+        return $url ? $url.'?text='.rawurlencode($message) : null;
+    }
+
+    /** @param array<string, mixed> $attributes */
+    private function transitionTo(QuoteStatus $status, array $attributes): void
+    {
+        if (! $this->status->canBecome($status)) {
+            throw new DomainException("Penawaran {$this->status->getLabel()} tidak bisa menjadi {$status->getLabel()}.");
+        }
+
+        DB::transaction(function () use ($status, $attributes): void {
+            $this->forceFill(['status' => $status, ...$attributes])->save();
+
+            // Sudah ada jawaban atau sedang direvisi: tidak perlu lagi menanyakan keputusan.
+            if ($status !== QuoteStatus::Sent) {
+                $result = $status === QuoteStatus::Draft ? 'Penawaran direvisi' : "Penawaran {$status->getLabel()}";
+                $this->activities()->whereNull('completed_at')->get()->each->complete($result);
+            }
+        });
+    }
+
+    private function assignNumber(): void
+    {
+        // Baris workspace dikunci agar dua penawaran bersamaan tidak mendapat nomor sama.
+        Workspace::whereKey($this->workspace_id)->lockForUpdate()->first();
+
+        $this->number_year = $this->issued_at->year;
+        $this->number_sequence = 1 + (int) self::withoutGlobalScopes()
+            ->where('workspace_id', $this->workspace_id)
+            ->where('number_year', $this->number_year)
+            ->max('number_sequence');
+        $this->number = sprintf('PNW/%d/%04d', $this->number_year, $this->number_sequence);
+    }
+}

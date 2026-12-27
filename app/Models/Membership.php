@@ -1,0 +1,70 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\Role;
+use App\Models\Concerns\BelongsToWorkspace;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+class Membership extends Model
+{
+    use BelongsToWorkspace;
+
+    protected $fillable = ['user_id', 'role'];
+
+    protected function casts(): array
+    {
+        return ['role' => Role::class];
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function changeRole(Role $role): void
+    {
+        DB::transaction(function () use ($role): void {
+            if ($role !== Role::Admin) {
+                $this->ensureNotLastAdmin();
+            }
+
+            $this->update(['role' => $role]);
+        });
+    }
+
+    /** Mengeluarkan anggota; kontak, deal, dan penawaran miliknya dialihkan ke $heir. */
+    public function removeAndTransferTo(User $heir): void
+    {
+        DB::transaction(function () use ($heir): void {
+            $this->ensureNotLastAdmin();
+
+            foreach ([Contact::class, Deal::class, Quote::class] as $model) {
+                $model::withTrashed()
+                    ->where('owner_id', $this->user_id)
+                    ->update(['owner_id' => $heir->getKey()]);
+            }
+
+            // Riwayat yang sudah selesai tetap atas nama yang mengerjakan.
+            Activity::whereNull('completed_at')
+                ->where('owner_id', $this->user_id)
+                ->update(['owner_id' => $heir->getKey()]);
+
+            $this->delete();
+        });
+    }
+
+    private function ensureNotLastAdmin(): void
+    {
+        $admins = self::where('role', Role::Admin)->lockForUpdate()->pluck('id');
+
+        if ($admins->count() === 1 && $admins->first() === $this->getKey()) {
+            throw ValidationException::withMessages([
+                'role' => 'Workspace harus punya minimal satu admin.',
+            ]);
+        }
+    }
+}

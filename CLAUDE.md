@@ -1,0 +1,42 @@
+# CRM
+
+SaaS CRM multi-perusahaan. Laravel 13, Filament 5, PHP 8.4. Antarmuka berbahasa Indonesia.
+
+## Perintah
+- PHP 8.4 ada di `.tools/php` (tidak masuk git). `php` global di laptop ini masih 8.2 dan tidak cukup.
+- `.\crm serve`, `.\crm migrate`, `.\crm test --parallel`
+- Format kode: `.tools/php/php.exe vendor/bin/pint`
+
+## Istilah
+- **Workspace**: perusahaan pelanggan SaaS (tenant).
+- **Company**: perusahaan yang dicatat sebagai pelanggan di dalam CRM.
+
+## Aturan pemisahan data
+- Semua tabel dengan `workspace_id` harus punya model yang memakai `BelongsToWorkspace`. Ada tes yang menjaganya.
+- Tanpa workspace aktif, query mengembalikan hasil kosong. Di job, command, atau seeder, pakai `app(CurrentWorkspace::class)->run($workspace, ...)`.
+- Foreign key ke data lain didaftarkan di `workspaceReferences()`.
+- Validasi unik di form memakai `scopedUnique()`, bukan `unique()`.
+- Kontak, deal, dan penawaran: query untuk tampilan selalu lewat `visibleTo($user)`, karena sales hanya boleh melihat miliknya.
+- Hitungan penawaran hanya di `QuoteTotals`. Status hanya berubah lewat method di `Quote` (`markSent`, `accept`, `reject`, `revise`).
+- Angka penjualan hanya dihitung di `SalesReport`. `closed_at` diisi otomatis oleh `Deal`, tidak diubah dari tempat lain.
+- Waktu disimpan dalam UTC. Batas "hari ini" dan jam bawaan memakai `LocalTime` (WIB), bukan `today()`.
+- Command yang melintasi workspace (contoh: `crm:remind`) memproses tiap workspace di dalam `CurrentWorkspace::run()`.
+- Panel pemilik (`app/Filament/Owner`) melintasi workspace: hanya boleh menampilkan jumlah, bukan isi data pelanggan.
+- Perusahaan yang dinonaktifkan atau habis masa aktifnya (`Workspace::isBlocked()`) ditolak di `EnsureWorkspaceIsActive`. Command dan halaman publik baru harus menyaring sendiri dengan `Workspace::accessible()`.
+- Langganan hanya berubah lewat `recordPayment()`, `recordUpgrade()`, `Payment::cancel()`, atau `setSubscription()`. Aturan status ada di dua tempat di `HasSubscription` (`status()` dan `withStatus()`); ubah keduanya.
+- Production memakai PostgreSQL. Query dengan `groupBy` tidak boleh membawa `orderBy` (pakai `reorder()`), dan kolom yang bisa kosong diurutkan dengan `nulls last`. Cara menjalankan tes di PostgreSQL ada di README.
+- Semua panel memakai sesi yang sama, jadi panel baru dengan login juga harus memasang `multiFactorAuthentication`.
+- Email yang dikirim dari dalam transaksi harus lewat antrean (`ShouldQueue`).
+- Pengaturan server baru: tambahkan ke `deploy/env.production` dan `crm:check`.
+- Kolom tanggal di SQLite tersimpan dengan jam, jadi query hanya memakai `>=` dan `<`, bukan `<=` atau `=`.
+- Halaman publik (`/undangan`, `/penawaran`) mencari data dengan token, lalu menjalankan sisanya di dalam `CurrentWorkspace::run()`.
+- WhatsApp: panggilan ke Meta hanya lewat `Graph`, mengirim lewat `Messenger`, pesan masuk lewat `Inbox` (harus aman diulang, karena Meta mengirim ulang). Kegagalan selalu berupa `GraphError` yang pesannya siap dibaca pengguna.
+- Pengirim WhatsApp bisa tanpa nomor telepon. Kenali lewat `wa_user_id`, baru `wa_id`.
+- Berkas yang dikirim dari chat selalu lewat `Attachment`, yang membaca jenisnya dari isi, bukan nama. Batas unggahan ada di tiga tempat: `Attachment`, `config/livewire.php`, dan `deploy/php-crm.conf`.
+- Berkas dari chat hanya disajikan lewat `ChatMediaController`, tidak pernah lewat folder publik.
+- Pembayaran online: tagihan (`PaymentOrder`) hanya dibuat dan diubah lewat `Checkout`, panggilan ke Midtrans hanya lewat `Midtrans`. Uang dianggap masuk hanya dari jawaban API status, tidak pernah dari isi notifikasi atau alamat kembali. `check()` harus aman diulang.
+- Naik paket disimpan sebagai pembayaran dengan `months` = `Payment::UPGRADE`. Biayanya hanya dihitung di `Workspace::upgradeCost()`.
+- Kunci sandbox dan halaman bayar contoh tidak boleh memperpanjang langganan di production (`Midtrans::make()`).
+- Midtrans memisahkan Signature Secret Key dari Server Key sejak 28 Oktober 2026. Tanda tangan notifikasi sengaja tidak dipakai karena statusnya selalu ditanyakan ulang.
+- Isi modal Filament tidak ada di `assertSee`; di tes pakai `assertMountedActionModalSee`.
+- Method Livewire yang dipanggil browser harus diberi `#[Exposed]`.
