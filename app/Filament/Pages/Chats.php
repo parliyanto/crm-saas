@@ -4,9 +4,11 @@ namespace App\Filament\Pages;
 
 use App\Filament\Resources\Contacts\ContactResource;
 use App\Filament\Resources\Deals\DealResource;
+use App\Filament\Resources\QuickReplies\QuickReplyResource;
 use App\Filament\Support\Fields;
 use App\Models\Chat;
 use App\Models\Deal;
+use App\Models\QuickReply;
 use App\Models\Stage;
 use App\Models\WhatsAppConnection;
 use App\Support\WhatsApp\Attachment;
@@ -29,6 +31,7 @@ use Filament\Support\Components\Attributes\Exposed;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Livewire\Attributes\Renderless;
 use Livewire\Attributes\Url;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use UnitEnum;
@@ -180,6 +183,22 @@ class Chats extends Page
         }
     }
 
+    /**
+     * Diambil saat kotak pesan dipakai, bukan ikut di halaman yang diperbarui tiap 10 detik.
+     *
+     * @return list<array{title: string, body: string}>
+     */
+    #[Exposed]
+    #[Renderless]
+    public function quickReplies(): array
+    {
+        $chat = $this->selected();
+
+        return $chat === null ? [] : QuickReply::orderBy('title')->get()
+            ->map(fn (QuickReply $reply): array => ['title' => $reply->title, 'body' => $reply->render($chat, auth()->user())])
+            ->all();
+    }
+
     public function claimAction(): Action
     {
         return Action::make('claim')
@@ -323,6 +342,7 @@ class Chats extends Page
                 ->limit(self::CHATS)
                 ->get(),
             'selected' => $selected,
+            'quickRepliesUrl' => QuickReplyResource::canAccess() ? QuickReplyResource::getUrl() : null,
             'hasOlder' => $messages->count() > $this->limit,
             'days' => $messages->take($this->limit)->reverse()->groupBy(fn ($message): string => $message->sent_at->timezone(config('crm.timezone'))->toDateString()),
             'contactUrl' => $selected?->contact && auth()->user()->can('update', $selected->contact)

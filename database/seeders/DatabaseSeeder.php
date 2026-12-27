@@ -9,6 +9,7 @@ use App\Models\Company;
 use App\Models\Contact;
 use App\Models\Deal;
 use App\Models\Plan;
+use App\Models\QuickReply;
 use App\Models\Quote;
 use App\Models\Stage;
 use App\Models\Tag;
@@ -64,6 +65,10 @@ class DatabaseSeeder extends Seeder
             $owners = collect($sales ?: [$admin]);
             $stages = Stage::orderBy('position')->get();
             $tags = collect(['Prioritas', 'Pelanggan lama', 'Grosir'])->map(fn ($name) => Tag::create(compact('name')));
+
+            QuickReply::create(['title' => 'Salam pembuka', 'body' => 'Halo {nama}, saya {saya}. Ada yang bisa kami bantu?']);
+            QuickReply::create(['title' => 'Nomor rekening', 'body' => "Pembayaran bisa lewat transfer ke:\nBCA 1234567890 a.n. {$workspace->name}\n\nMohon kirim bukti transfernya di sini. Terima kasih."]);
+            QuickReply::create(['title' => 'Jam buka', 'body' => 'Kami buka Senin sampai Sabtu, pukul 08.00 sampai 17.00 WIB.']);
 
             $workspace->update([
                 'address' => 'Jl. Contoh No. 10, Jakarta',

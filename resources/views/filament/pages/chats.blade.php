@@ -58,6 +58,12 @@
         .ch-files li { display: flex; align-items: center; gap: .5rem; max-width: 100%; padding: .25rem .25rem .25rem .625rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--bg); }
         .ch-files img { width: 2.25rem; height: 2.25rem; margin-left: -.375rem; border-radius: .25rem; object-fit: cover; }
         .ch-files span { overflow: hidden; max-width: 14rem; text-overflow: ellipsis; white-space: nowrap; }
+        .ch-quick { max-height: min(17rem, 40dvh); margin-bottom: .625rem; overflow-y: auto; border: 1px solid var(--line); border-radius: .5rem; }
+        .ch-quick [role=option] { padding: .5rem .75rem; cursor: pointer; }
+        .ch-quick [role=option][aria-selected=true] { background: var(--bg); box-shadow: inset 3px 0 0 var(--primary-600); }
+        .ch-quick strong { font-weight: 600; }
+        .ch-quick p { margin: 0; padding: .5rem .75rem; }
+        .ch-quick .ch-preview { display: block; }
         .ch-closed { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
         .ch-empty { margin: auto; padding: 2rem 1.25rem; max-width: 26rem; text-align: center; color: var(--muted); }
         .ch-empty strong { display: block; margin-bottom: .25rem; color: var(--text); font-weight: 600; }
@@ -139,7 +145,7 @@
                         wire:key="thread-{{ $selected->id }}"
                         tabindex="0"
                         x-data="{ stick: true, bottom() { this.$el.scrollTop = this.$el.scrollHeight } }"
-                        x-init="bottom(); new MutationObserver(() => stick && bottom()).observe($el, { childList: true, subtree: true })"
+                        x-init="bottom(); new MutationObserver(() => stick && bottom()).observe($el, { childList: true, subtree: true }); new ResizeObserver(() => stick && bottom()).observe($el)"
                         x-on:scroll="stick = $el.scrollHeight - $el.scrollTop - $el.clientHeight < 80"
                         x-on:load.capture="stick && bottom()"
                         x-on:chat-sent.window="stick = true; bottom()"
@@ -192,6 +198,55 @@
                                 wire:submit="send"
                                 wire:key="compose-{{ $selected->id }}"
                                 x-data="{
+                                    replies: null,
+                                    quick: false,
+                                    active: 0,
+                                    async loadReplies() {
+                                        this.replies ??= await this.$wire.quickReplies();
+                                    },
+                                    // Mengetik / di awal pesan membuka dan menyaring daftar balasan cepat.
+                                    typed(text) {
+                                        this.quick = text.startsWith('/');
+                                        this.active = 0;
+                                        this.quick && this.loadReplies();
+                                    },
+                                    get found() {
+                                        const text = this.$wire.draft ?? '';
+                                        const words = text.startsWith('/') ? text.slice(1).toLowerCase().split(/\s+/) : [];
+                                        return (this.replies ?? []).filter((reply) => words.every((word) => (reply.title + ' ' + reply.body).toLowerCase().includes(word)));
+                                    },
+                                    toggleQuick() {
+                                        this.quick = ! this.quick;
+                                        this.active = 0;
+                                        this.loadReplies();
+                                        this.$refs.draft.focus();
+                                    },
+                                    move(event, step) {
+                                        if (! this.quick || ! this.found.length) return;
+                                        event.preventDefault();
+                                        this.active = (this.active + step + this.found.length) % this.found.length;
+                                        this.$nextTick(() => this.$refs.quick.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' }));
+                                    },
+                                    pick(reply) {
+                                        const box = this.$refs.draft;
+                                        const isSearch = box.value.startsWith('/');
+                                        const before = isSearch ? '' : box.value.slice(0, box.selectionStart);
+                                        const after = isSearch ? '' : box.value.slice(box.selectionEnd);
+                                        this.$wire.draft = before + reply.body + after;
+                                        this.quick = false;
+                                        this.$nextTick(() => { box.focus(); box.setSelectionRange(before.length + reply.body.length, before.length + reply.body.length) });
+                                    },
+                                    enter(event) {
+                                        if (event.shiftKey || event.isComposing) return;
+                                        // Kata kunci yang salah ketik tidak boleh ikut terkirim ke pelanggan.
+                                        if (this.quick && this.replies?.length !== 0) {
+                                            event.preventDefault();
+                                            this.found.length && this.pick(this.found[this.active]);
+                                        } else if (! matchMedia('(pointer: coarse)').matches) {
+                                            event.preventDefault();
+                                            this.uploading || this.$refs.draft.form.requestSubmit();
+                                        }
+                                    },
                                     uploading: 0,
                                     percent: 0,
                                     // Pratinjau dibuat di browser, karena pengelola unduhan seperti IDM mencegat berkas sementara dari server.
@@ -248,10 +303,28 @@
                                         @endforeach
                                     </ul>
                                 @endif
+                                <div class="ch-quick" x-ref="quick" x-show="quick" x-cloak wire:ignore>
+                                    <div id="quick-replies" role="listbox" aria-label="Balasan cepat">
+                                        <template x-for="(reply, index) in found" x-bind:key="reply.title">
+                                            <div role="option" x-bind:id="'quick-' + index" x-bind:aria-selected="index === active" x-on:mousemove="active = index" x-on:mousedown.prevent x-on:click="pick(reply)">
+                                                <strong x-text="reply.title"></strong>
+                                                <span class="ch-small ch-preview" x-text="reply.body"></span>
+                                            </div>
+                                        </template>
+                                    </div>
+                                    <p class="ch-small" x-show="replies === null">Memuat…</p>
+                                    <p class="ch-small" x-show="replies?.length && ! found.length">Tidak ada yang cocok. Tekan Esc kalau ini memang pesannya.</p>
+                                    <p class="ch-small">
+                                        <span x-show="replies?.length === 0">Belum ada balasan cepat. @unless ($quickRepliesUrl) Minta manajer atau admin membuatnya. @endunless</span>
+                                        <span x-show="replies?.length">Lebih cepat: ketik / lalu kata kuncinya.</span>
+                                        @if ($quickRepliesUrl) <a href="{{ $quickRepliesUrl }}">Atur balasan cepat</a> @endif
+                                    </p>
+                                </div>
                                 <div class="ch-small" role="status" x-show="uploading" x-cloak x-text="`Mengunggah berkas… ${percent}%`" wire:ignore></div>
                                 <div class="ch-compose">
                                 <input type="file" multiple hidden x-ref="picker" accept="{{ '.'.implode(',.', \App\Support\WhatsApp\Attachment::EXTENSIONS) }}" x-on:change="add($el.files); $el.value = ''" wire:ignore>
                                 <x-filament::icon-button type="button" class="ch-attach" icon="heroicon-o-paper-clip" color="gray" size="lg" label="Lampirkan foto atau dokumen" x-on:click="$refs.picker.click()" x-bind:disabled="uploading > 0" />
+                                <x-filament::icon-button type="button" class="ch-attach" icon="heroicon-o-bolt" color="gray" size="lg" label="Balasan cepat" x-on:click="toggleQuick()" x-bind:aria-expanded="quick" />
                                 <x-filament::input.wrapper :valid="! $errors->has('draft')">
                                     <textarea
                                         wire:model="draft"
@@ -260,7 +333,14 @@
                                         maxlength="{{ \App\Support\WhatsApp\Messenger::MAX_LENGTH }}"
                                         placeholder="{{ $files ? 'Tambahkan keterangan' : 'Tulis balasan' }}"
                                         aria-label="{{ $files ? 'Keterangan berkas' : 'Tulis balasan' }}"
-                                        x-on:keydown.enter="if (! $event.shiftKey && ! $event.isComposing && ! matchMedia('(pointer: coarse)').matches) { $event.preventDefault(); uploading || $el.form.requestSubmit() }"
+                                        aria-controls="quick-replies"
+                                        x-bind:aria-activedescendant="quick && found.length ? 'quick-' + active : null"
+                                        x-on:focus="loadReplies()"
+                                        x-on:input="typed($el.value)"
+                                        x-on:keydown.enter="enter($event)"
+                                        x-on:keydown.down="move($event, 1)"
+                                        x-on:keydown.up="move($event, -1)"
+                                        x-on:keydown.escape="quick = false"
                                         wire:loading.attr="readonly"
                                         wire:target="send"
                                     ></textarea>

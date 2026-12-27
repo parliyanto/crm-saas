@@ -8,6 +8,8 @@ CRM untuk banyak perusahaan (SaaS): kontak, perusahaan, dan pipeline penjualan, 
 
 Buka http://localhost:8100. Email (misalnya undangan) tidak benar-benar terkirim; isinya ada di `storage/logs/laravel.log`.
 
+Kalau sesekali halaman tampil separuh atau kosong, muat ulang. Jawabannya kadang terputus di sekitar 64 KB antara server bawaan PHP dan Chrome; ini juga terjadi pada skrip di luar CRM. Penyebab pastinya belum diketahui. Server sungguhan tidak memakai server bawaan ini.
+
 Akun contoh, semua dengan password `password`:
 
 | Email | Peran |
@@ -81,7 +83,7 @@ Halaman pertama setelah masuk. Sales melihat angkanya sendiri; manajer dan admin
 |---|---|---|---|
 | Kontak, deal, penawaran, dan follow-up | miliknya | semua | semua |
 | Menghapus data | – | ya | ya |
-| Tahap pipeline | – | ya | ya |
+| Tahap pipeline dan balasan cepat | – | ya | ya |
 | Tim, undangan, profil perusahaan | – | – | ya |
 
 ## Follow-up
@@ -102,6 +104,7 @@ Mencoba di laptop: Pengaturan > WhatsApp > "Coba dengan nomor contoh". Menerima 
 - Nomor baru otomatis menjadi kontak tanpa penanggung jawab. Semua sales melihatnya, dan yang pertama membalas menjadi penanggung jawabnya.
 - Pesan bebas hanya bisa dikirim dalam 24 jam sejak pesan terakhir pelanggan. Setelah itu harus template yang disetujui Meta; template dengan gambar atau isian di tombol belum didukung.
 - Foto (JPG, PNG, WebP), video MP4, PDF, Word, Excel, PowerPoint, dan TXT dikirim lewat ikon penjepit, atau ditempel dengan Ctrl+V. Paling banyak 10 berkas sekali kirim, masing-masing 16 MB; foto di atas 5 MB dikecilkan otomatis. Teksnya menjadi keterangan berkas pertama.
+- **Balasan cepat** diatur di Pengaturan > Balasan cepat dan bisa dipakai semua anggota. Di chat, tekan ikon petir atau ketik `/` lalu kata kuncinya. Teksnya masuk ke kotak pesan dulu, tidak langsung terkirim. `{nama}` dan `{saya}` diganti otomatis.
 - Berkas juga hanya bisa dikirim dalam 24 jam sejak pesan terakhir pelanggan. Pesan suara belum bisa dikirim dari CRM.
 - Foto, video, suara, dan dokumen dari pelanggan bisa dibuka, maksimal 25 MB per berkas.
 - Penawaran dikirim sebagai PDF langsung dari nomor perusahaan kalau chat-nya masih dalam 24 jam. Selain itu, WhatsApp di perangkat yang dibuka dan hanya tautannya yang terkirim.
