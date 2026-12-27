@@ -24,6 +24,12 @@ class LocalTime
         return self::now()->addDays($days)->setTime($hour, 0)->utc();
     }
 
+    /** Awal tanggal $date (contoh: 2026-01-31), ditambah $days hari. */
+    public static function dayStart(string $date, int $days = 0): CarbonImmutable
+    {
+        return CarbonImmutable::parse($date, config('crm.timezone'))->startOfDay()->addDays($days)->utc();
+    }
+
     /** Awal bulan, $offset bulan dari bulan ini. */
     public static function monthStart(int $offset = 0): CarbonImmutable
     {

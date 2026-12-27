@@ -19,7 +19,7 @@ SaaS CRM multi-perusahaan. Laravel 13, Filament 5, PHP 8.4. Antarmuka berbahasa 
 - Validasi unik di form memakai `scopedUnique()`, bukan `unique()`.
 - Kontak, deal, dan penawaran: query untuk tampilan selalu lewat `visibleTo($user)`, karena sales hanya boleh melihat miliknya.
 - Hitungan penawaran hanya di `QuoteTotals`. Status hanya berubah lewat method di `Quote` (`markSent`, `accept`, `reject`, `revise`).
-- Angka penjualan hanya dihitung di `SalesReport`. `closed_at` diisi otomatis oleh `Deal`, tidak diubah dari tempat lain.
+- Angka penjualan (dashboard dan laporan Excel) hanya dihitung di `SalesReport`; `SalesWorkbook` hanya menulis filenya. `closed_at` diisi otomatis oleh `Deal`, tidak diubah dari tempat lain.
 - Waktu disimpan dalam UTC. Batas "hari ini" dan jam bawaan memakai `LocalTime` (WIB), bukan `today()`.
 - Command yang melintasi workspace (contoh: `crm:remind`) memproses tiap workspace di dalam `CurrentWorkspace::run()`.
 - Panel pemilik (`app/Filament/Owner`) melintasi workspace: hanya boleh menampilkan jumlah, bukan isi data pelanggan.

@@ -77,6 +77,13 @@ Halaman pertama setelah masuk. Sales melihat angkanya sendiri; manajer dan admin
 - **Deal berjalan** dan **follow-up terlambat** selalu keadaan saat ini, tidak ikut periode.
 - **Tingkat menang** = deal menang dibagi semua deal yang sudah selesai (menang dan gagal).
 
+### Laporan Excel
+
+Tombol "Unduh laporan" di dashboard, khusus manajer dan admin. Rentang tanggalnya bebas, paling lama 5 tahun dan 20.000 deal per file.
+
+- Sheet **Ringkasan**: total, per bulan, per penanggung jawab, dan per sumber prospek. Sheet **Daftar deal**: semua deal yang selesai, siap disaring.
+- Hitungannya sama dengan dashboard. Sumber prospek diambil dari kontaknya.
+
 ## Peran
 
 | | Sales | Manajer | Admin |

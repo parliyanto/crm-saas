@@ -2,31 +2,39 @@
 
 namespace App\Support;
 
-use App\Enums\ReportPeriod;
+use App\Enums\LeadSource;
 use App\Enums\Role;
 use App\Enums\StageType;
 use App\Models\Activity;
+use App\Models\Company;
+use App\Models\Contact;
 use App\Models\Deal;
 use App\Models\Stage;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /**
- * Angka penjualan untuk dashboard. Deal berjalan dan follow-up adalah keadaan saat ini;
+ * Angka penjualan untuk dashboard dan laporan Excel. Deal berjalan dan follow-up adalah keadaan saat ini;
  * menang dan gagal dihitung dari tanggal penutupan di dalam periode.
  */
 class SalesReport
 {
     public const TREND_MONTHS = 6;
 
+    private const NO_OWNER = 'Tanpa penanggung jawab';
+
     private readonly ?int $ownerId;
 
     /** @var Collection<int, Stage> */
     private readonly Collection $stages;
 
-    /** @param int|null $ownerId hanya milik orang ini; kosong berarti semua yang boleh dilihat $user */
-    public function __construct(private readonly User $user, private readonly ReportPeriod $period, ?int $ownerId = null)
+    /**
+     * @param  array{CarbonImmutable, CarbonImmutable}  $range  awal (termasuk) dan akhir (tidak termasuk), dalam UTC
+     * @param  int|null  $ownerId  hanya milik orang ini; kosong berarti semua yang boleh dilihat $user
+     */
+    public function __construct(private readonly User $user, private readonly array $range, ?int $ownerId = null)
     {
         $this->ownerId = $this->seesEveryone() ? $ownerId : $user->getKey();
         $this->stages = Stage::orderBy('position')->get();
@@ -57,6 +65,62 @@ class SalesReport
         ];
     }
 
+    /** Jumlah deal yang selesai di dalam periode. */
+    public function closedCount(): int
+    {
+        return $this->closedDeals()->whereIn('stage_id', $this->closedStageIds())->count();
+    }
+
+    /**
+     * Rincian deal yang selesai di dalam periode. Semua rekap dihitung dari daftar yang sama,
+     * jadi jumlahnya selalu cocok satu sama lain.
+     *
+     * @return array{deals: Collection<int, array<string, mixed>>, total: array<string, mixed>, months: list<array<string, mixed>>, team: list<array<string, mixed>>, sources: list<array<string, mixed>>}
+     */
+    public function closed(): array
+    {
+        $members = app(CurrentWorkspace::class)->get()->users()->orderBy('name')->get();
+        $names = $members->pluck('name', 'id');
+        $stages = $this->stages->keyBy('id');
+
+        $deals = $this->closedDeals()
+            ->whereIn('stage_id', $this->closedStageIds())
+            ->select(['id', 'stage_id', 'owner_id', 'title', 'value', 'lost_reason', 'closed_at'])
+            // Kontak yang sudah dihapus tetap punya nama dan sumber di laporan.
+            ->selectSub(Contact::withTrashed()->select('name')->whereColumn('contacts.id', 'deals.contact_id'), 'contact')
+            ->selectSub(Contact::withTrashed()->select('source')->whereColumn('contacts.id', 'deals.contact_id'), 'source')
+            ->selectSub(Company::withTrashed()->select('name')->whereColumn('companies.id', 'deals.company_id'), 'company')
+            ->orderBy('closed_at')->orderBy('id')
+            ->toBase()->get()
+            ->map(fn (object $deal): array => [
+                'closed_at' => CarbonImmutable::parse($deal->closed_at, 'UTC')->timezone(config('crm.timezone')),
+                'won' => $stages[$deal->stage_id]->type === StageType::Won,
+                'stage' => $stages[$deal->stage_id]->name,
+                'title' => $deal->title,
+                'contact' => $deal->contact,
+                'company' => $deal->company,
+                // Mantan anggota digabung ke satu baris, sama seperti di dashboard.
+                'owner_id' => $names->has($deal->owner_id) ? $deal->owner_id : 0,
+                'owner' => $names[$deal->owner_id] ?? self::NO_OWNER,
+                'source' => LeadSource::tryFrom((string) $deal->source)?->getLabel() ?? 'Belum diisi',
+                'value' => (int) $deal->value,
+                'lost_reason' => $deal->lost_reason,
+            ]);
+
+        // Sales yang belum punya hasil tetap tampil, sama seperti di dashboard.
+        $always = $this->ownerId === null
+            ? $members->filter(fn (User $member): bool => $member->pivot->role === Role::Sales->value)->pluck('name', 'id')
+            : collect();
+
+        return [
+            'deals' => $deals,
+            'total' => $this->outcome('Total', $deals),
+            'months' => $this->outcomes($deals, fn (array $deal): string => $deal['closed_at']->format('Y-m'), $this->monthNames()),
+            'team' => collect($this->outcomes($deals, fn (array $deal): int => $deal['owner_id'], $always->union($deals->pluck('owner', 'owner_id'))))->sortByDesc('won.value')->values()->all(),
+            'sources' => collect($this->outcomes($deals, fn (array $deal): string => $deal['source'], $deals->pluck('source', 'source')))->sortByDesc('won.value')->values()->all(),
+        ];
+    }
+
     /** Follow-up yang lewat waktunya, yang paling lama terlambat di atas. */
     public function overdue(): Builder
     {
@@ -82,7 +146,7 @@ class SalesReport
 
     private function closedDeals(): Builder
     {
-        [$start, $end] = $this->period->range();
+        [$start, $end] = $this->range;
 
         return $this->deals()->where('closed_at', '>=', $start)->where('closed_at', '<', $end);
     }
@@ -108,6 +172,48 @@ class SalesReport
     private function stageIds(StageType $type): array
     {
         return $this->stages->where('type', $type)->modelKeys();
+    }
+
+    /** @return array<int, int> */
+    private function closedStageIds(): array
+    {
+        return [...$this->stageIds(StageType::Won), ...$this->stageIds(StageType::Lost)];
+    }
+
+    /** @return Collection<string, string> semua bulan di dalam periode, termasuk yang kosong */
+    private function monthNames(): Collection
+    {
+        [$start, $end] = array_map(fn (CarbonImmutable $time): CarbonImmutable => $time->timezone(config('crm.timezone')), $this->range);
+        $names = collect();
+
+        for ($month = $start->startOfMonth(); $month < $end; $month = $month->addMonth()) {
+            $names->put($month->format('Y-m'), $month->translatedFormat('F Y'));
+        }
+
+        return $names;
+    }
+
+    /**
+     * @param  Collection<int, array<string, mixed>>  $deals
+     * @param  Collection<int|string, string>  $labels  kunci kelompok => namanya, termasuk yang kosong
+     * @return list<array<string, mixed>>
+     */
+    private function outcomes(Collection $deals, callable $key, Collection $labels): array
+    {
+        $groups = $deals->groupBy($key);
+
+        return $labels
+            ->map(fn (string $label, int|string $key): array => $this->outcome($label, $groups->get($key, collect())))
+            ->values()->all();
+    }
+
+    /** @return array{label: string, won: array{deals: int, value: int}, lost: array{deals: int, value: int}, winRate: ?int} */
+    private function outcome(string $label, Collection $deals): array
+    {
+        [$won, $lost] = $deals->partition('won')
+            ->map(fn (Collection $group): array => ['deals' => $group->count(), 'value' => (int) $group->sum('value')])->all();
+
+        return ['label' => $label, 'won' => $won, 'lost' => $lost, 'winRate' => $this->winRate($won['deals'], $lost['deals'])];
     }
 
     /** @return array{deals: int, value: int} */
@@ -182,7 +288,7 @@ class SalesReport
                 'always' => $member->pivot->role === Role::Sales->value,
             ])
             // Supaya jumlah per orang selalu sama dengan angka totalnya.
-            ->push([...$row('Tanpa penanggung jawab', fn (?int $id): bool => ! in_array($id, $ids, true)), 'always' => false])
+            ->push([...$row(self::NO_OWNER, fn (?int $id): bool => ! in_array($id, $ids, true)), 'always' => false])
             ->filter(fn (array $row): bool => $row['always'] || $hasNumbers($row))
             ->sortBy([['won.value', 'desc'], ['open.value', 'desc']])
             ->values()

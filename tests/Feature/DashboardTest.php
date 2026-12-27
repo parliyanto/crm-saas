@@ -60,7 +60,7 @@ class DashboardTest extends TestCase
     /** @return array<string, mixed> */
     private function report(ReportPeriod $period = ReportPeriod::ThisMonth, ?User $user = null, ?User $owner = null): array
     {
-        return (new SalesReport($user ?? $this->manager, $period, $owner?->id))->toArray();
+        return (new SalesReport($user ?? $this->manager, $period->range(), $owner?->id))->toArray();
     }
 
     public function test_months_start_at_local_midnight(): void
