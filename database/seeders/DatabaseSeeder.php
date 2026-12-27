@@ -9,6 +9,7 @@ use App\Models\Company;
 use App\Models\Contact;
 use App\Models\Deal;
 use App\Models\Plan;
+use App\Models\Product;
 use App\Models\QuickReply;
 use App\Models\Quote;
 use App\Models\Stage;
@@ -69,6 +70,10 @@ class DatabaseSeeder extends Seeder
             QuickReply::create(['title' => 'Salam pembuka', 'body' => 'Halo {nama}, saya {saya}. Ada yang bisa kami bantu?']);
             QuickReply::create(['title' => 'Nomor rekening', 'body' => "Pembayaran bisa lewat transfer ke:\nBCA 1234567890 a.n. {$workspace->name}\n\nMohon kirim bukti transfernya di sini. Terima kasih."]);
             QuickReply::create(['title' => 'Jam buka', 'body' => 'Kami buka Senin sampai Sabtu, pukul 08.00 sampai 17.00 WIB.']);
+
+            foreach ([['Mesin kasir', 'unit', 4_500_000], ['Printer struk', 'unit', 850_000], ['Kertas struk 58 mm', 'roll', 6_000], ['Pemasangan dan pelatihan', 'hari', 750_000]] as [$name, $unit, $price]) {
+                Product::create(compact('name', 'unit', 'price'));
+            }
 
             $workspace->update([
                 'address' => 'Jl. Contoh No. 10, Jakarta',

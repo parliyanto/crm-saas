@@ -83,7 +83,7 @@ Halaman pertama setelah masuk. Sales melihat angkanya sendiri; manajer dan admin
 |---|---|---|---|
 | Kontak, deal, penawaran, dan follow-up | miliknya | semua | semua |
 | Menghapus data | – | ya | ya |
-| Tahap pipeline dan balasan cepat | – | ya | ya |
+| Mengubah katalog produk, tahap pipeline, dan balasan cepat | – | ya | ya |
 | Tim, undangan, profil perusahaan | – | – | ya |
 
 ## Follow-up
@@ -114,6 +114,7 @@ Mencoba di laptop: Pengaturan > WhatsApp > "Coba dengan nomor contoh". Menerima 
 
 Buat dari halaman deal lewat tombol "Buat penawaran". Alurnya: draf, terkirim, lalu disetujui atau ditolak.
 
+- **Katalog** ada di Penjualan > Produk: nama, satuan, dan harga. Di form penawaran, pilih dari "Ambil dari katalog" dan barisnya terisi. Harga di penawaran masih bisa diubah, dan penawaran lama tidak ikut berubah saat harga katalog berubah.
 - Setelah dikirim, isinya terkunci. "Revisi" mengembalikannya ke draf dan mematikan tautan pelanggan.
 - Kop, PPN, dan syarat awal diatur admin di Profil perusahaan (menu nama perusahaan di kiri atas).
 - Tautan pelanggan memakai `APP_URL`. Selama isinya `localhost`, tautan hanya bisa dibuka di laptop ini.

@@ -6,6 +6,7 @@ use App\Enums\QuoteStatus;
 use App\Filament\Support\Fields;
 use App\Models\Contact;
 use App\Models\Deal;
+use App\Models\Product;
 use App\Models\Quote;
 use App\Support\CurrentWorkspace;
 use App\Support\QuoteDocument;
@@ -35,6 +36,7 @@ use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Illuminate\Support\Str;
 use UnitEnum;
 
 class QuoteResource extends Resource
@@ -113,6 +115,26 @@ class QuoteResource extends Resource
                 Fields::owner()->default(fn (): ?int => self::sourceDeal()?->owner_id ?? auth()->id()),
             ]),
             Section::make('Item')->columnSpanFull()->components([
+                Select::make('catalog')
+                    ->label('Ambil dari katalog')
+                    ->placeholder('Pilih atau cari produk')
+                    ->visible(fn (): bool => Product::exists())
+                    ->options(fn (): array => self::catalog())
+                    ->getSearchResultsUsing(fn (string $search): array => self::catalog($search))
+                    ->searchable()
+                    ->noSearchResultsMessage('Tidak ada di katalog. Bisa diketik langsung lewat Tambah item.')
+                    ->dehydrated(false)
+                    ->live()
+                    ->afterStateUpdated(function (mixed $state, Get $get, Set $set): void {
+                        $set('catalog', null);
+
+                        if (is_numeric($state) && ($product = Product::find((int) $state))) {
+                            // Baris yang masih kosong diganti, bukan ditambah di bawahnya.
+                            $items = collect($get('items'))
+                                ->reject(fn (array $item): bool => blank($item['description'] ?? null) && Rupiah::parse($item['unit_price'] ?? 0) === 0);
+                            $set('items', [...$items, (string) Str::uuid() => $product->toQuoteItem()]);
+                        }
+                    }),
                 Repeater::make('items')
                     ->hiddenLabel()
                     ->relationship()
@@ -278,6 +300,14 @@ class QuoteResource extends Resource
     private static function visibleDeal(mixed $id): ?Deal
     {
         return is_numeric($id) ? Deal::query()->visibleTo(auth()->user())->find((int) $id) : null;
+    }
+
+    /** @return array<int, string> */
+    private static function catalog(string $search = ''): array
+    {
+        return Product::query()->matching($search)->orderBy('name')->limit(50)->get()
+            ->mapWithKeys(fn (Product $product): array => [$product->id => $product->label()])
+            ->all();
     }
 
     private static function line(mixed $quantity, mixed $unitPrice): int
