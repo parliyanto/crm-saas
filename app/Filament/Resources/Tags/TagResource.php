@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Tags;
 
 use App\Models\Automation;
 use App\Models\Tag;
+use App\Models\WebForm;
 use BackedEnum;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -46,8 +47,14 @@ class TagResource extends Resource
             ])
             ->defaultSort('name')
             ->recordActions([EditAction::make(), DeleteAction::make()->before(function (Tag $record, DeleteAction $action): void {
-                if (Automation::where('tag_id', $record->id)->exists()) {
-                    Notification::make()->danger()->title('Tag tidak bisa dihapus')->body('Tag ini dipakai di Otomatisasi. Ubah atau hapus aturannya dulu.')->send();
+                $usedIn = match (true) {
+                    Automation::where('tag_id', $record->id)->exists() => 'Tag ini dipakai di Otomatisasi. Ubah atau hapus aturannya dulu.',
+                    WebForm::where('tag_id', $record->id)->exists() => 'Tag ini dipakai di Formulir website. Ganti tag di formulirnya dulu.',
+                    default => null,
+                };
+
+                if ($usedIn) {
+                    Notification::make()->danger()->title('Tag tidak bisa dihapus')->body($usedIn)->send();
                     $action->cancel();
                 }
             })])

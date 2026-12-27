@@ -51,9 +51,9 @@ class RolePermissionTest extends TestCase
         $everyone = ['' => 200, 'pipeline' => 200, 'target' => 200, 'follow-up' => 200, 'contacts' => 200, 'contacts/create' => 200, 'contacts/import' => 200, 'companies' => 200, 'companies/create' => 200, 'deals' => 200, 'deals/create' => 200, 'quotes' => 200, 'quotes/create' => 200, 'produk' => 200, 'tags' => 200];
 
         return [
-            'admin' => [Role::Admin, [...$everyone, 'stages' => 200, 'otomatisasi' => 200, 'kolom-tambahan' => 200, 'produk/import' => 200, 'balasan-cepat' => 200, 'anggota' => 200, 'undangan' => 200, 'langganan' => 200, 'profile' => 200]],
-            'manajer' => [Role::Manager, [...$everyone, 'stages' => 200, 'otomatisasi' => 200, 'kolom-tambahan' => 200, 'produk/import' => 200, 'balasan-cepat' => 200, 'anggota' => 403, 'undangan' => 403, 'langganan' => 403, 'profile' => 404]],
-            'sales' => [Role::Sales, [...$everyone, 'stages' => 403, 'otomatisasi' => 403, 'kolom-tambahan' => 403, 'produk/import' => 403, 'balasan-cepat' => 403, 'anggota' => 403, 'undangan' => 403, 'langganan' => 403, 'profile' => 404]],
+            'admin' => [Role::Admin, [...$everyone, 'stages' => 200, 'otomatisasi' => 200, 'formulir-website' => 200, 'kolom-tambahan' => 200, 'produk/import' => 200, 'balasan-cepat' => 200, 'anggota' => 200, 'undangan' => 200, 'langganan' => 200, 'profile' => 200]],
+            'manajer' => [Role::Manager, [...$everyone, 'stages' => 200, 'otomatisasi' => 200, 'formulir-website' => 200, 'kolom-tambahan' => 200, 'produk/import' => 200, 'balasan-cepat' => 200, 'anggota' => 403, 'undangan' => 403, 'langganan' => 403, 'profile' => 404]],
+            'sales' => [Role::Sales, [...$everyone, 'stages' => 403, 'otomatisasi' => 403, 'formulir-website' => 403, 'kolom-tambahan' => 403, 'produk/import' => 403, 'balasan-cepat' => 403, 'anggota' => 403, 'undangan' => 403, 'langganan' => 403, 'profile' => 404]],
         ];
     }
 

@@ -62,6 +62,11 @@ class Membership extends Model
 
             Automation::where('user_id', $this->user_id)->update(['user_id' => $heir->getKey()]);
 
+            // Gilirannya dilewati, kecuali tidak ada orang lain lagi.
+            foreach (WebForm::all() as $form) {
+                $form->update(['assignees' => array_diff($form->assignees, [$this->user_id]) ?: [$heir->getKey()]]);
+            }
+
             $this->delete();
         });
     }

@@ -30,7 +30,7 @@ SaaS CRM multi-perusahaan. Laravel 13, Filament 5, PHP 8.4. Antarmuka berbahasa 
 - Email yang dikirim dari dalam transaksi harus lewat antrean (`ShouldQueue`).
 - Pengaturan server baru: tambahkan ke `deploy/env.production` dan `crm:check`. Perubahan di `deploy/` diuji di Ubuntu 24.04 sungguhan (misalnya WSL) sebelum dipakai di server; `pasang.sh` harus aman dijalankan ulang.
 - Kolom tanggal di SQLite tersimpan dengan jam, jadi query hanya memakai `>=` dan `<`, bukan `<=` atau `=`.
-- Halaman publik (`/undangan`, `/penawaran`) mencari data dengan token, lalu menjalankan sisanya di dalam `CurrentWorkspace::run()`.
+- Halaman publik (`/undangan`, `/penawaran`, `/formulir`) mencari data dengan token, lalu menjalankan sisanya di dalam `CurrentWorkspace::run()`.
 - WhatsApp: panggilan ke Meta hanya lewat `Graph`, mengirim lewat `Messenger`, pesan masuk lewat `Inbox` (harus aman diulang, karena Meta mengirim ulang). Kegagalan selalu berupa `GraphError` yang pesannya siap dibaca pengguna.
 - Pengirim WhatsApp bisa tanpa nomor telepon. Kenali lewat `wa_user_id`, baru `wa_id`.
 - Berkas yang dikirim dari chat selalu lewat `Attachment`, yang membaca jenisnya dari isi, bukan nama. Batas unggahan ada di tiga tempat: `Attachment`, `config/livewire.php`, dan `deploy/php-crm.conf`.
@@ -42,5 +42,6 @@ SaaS CRM multi-perusahaan. Laravel 13, Filament 5, PHP 8.4. Antarmuka berbahasa 
 - Isi modal Filament tidak ada di `assertSee`; di tes pakai `assertMountedActionModalSee`.
 - Impor dari file: halaman mewarisi `ImportPage`, aturannya mewarisi `Importer`. Harga dari file hanya dibaca lewat `Rupiah::fromText()`, bukan `Rupiah::parse()` (yang hanya untuk kolom form).
 - Otomatisasi: kejadian dilaporkan dari model lewat `AutomationRunner::fire()` dan dijalankan setelah transaksi selesai. Pekerjaan massal (impor, pemindahan data) dibungkus `AutomationRunner::mute()`. Kejadian yang memicu pindah tahap tidak boleh berasal dari pindah tahap, supaya tidak berputar (`AutomationTrigger::actions()`). `stage_changed_at` diisi otomatis oleh `Deal`.
+- Formulir website: tanpa sesi dan CSRF karena dibuka di iframe website lain, jadi rutenya di `routes/webhook.php` dan `/formulir/*` dikecualikan dari `X-Frame-Options` di `deploy/Caddyfile`. Isiannya dari siapa saja: hanya diproses lewat `WebFormSubmission`, dan tidak pernah mengubah data kontak yang sudah ada.
 - Kolom tambahan: nilainya di kolom JSON `custom` dengan kunci `CustomField::key()`. Mengisi `custom` selalu digabung dengan isi lama (`HasCustomFields`), dan `null` menghapus. Tampilan form dan tabel hanya lewat `App\Filament\Support\CustomFields`; nilai dari file lewat `CustomField::fromText()`.
 - Method Livewire yang dipanggil browser harus diberi `#[Exposed]`.

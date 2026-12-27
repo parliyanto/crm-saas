@@ -102,7 +102,7 @@ Halaman Target. Sales melihat miliknya sendiri; manajer dan admin melihat semua 
 |---|---|---|---|
 | Kontak, deal, penawaran, dan follow-up | miliknya | semua | semua |
 | Menghapus data | – | ya | ya |
-| Mengubah dan mengimpor katalog produk, tahap pipeline, target, kolom tambahan, otomatisasi, dan balasan cepat | – | ya | ya |
+| Mengubah dan mengimpor katalog produk, tahap pipeline, target, kolom tambahan, otomatisasi, formulir website, dan balasan cepat | – | ya | ya |
 | Tim, undangan, profil perusahaan | – | – | ya |
 
 ## Follow-up
@@ -150,6 +150,17 @@ Pengaturan > Otomatisasi, khusus manajer dan admin, tapi berlaku untuk data semu
 - Tanpa penanggung jawab (misalnya kontak baru dari WhatsApp), follow-up dan pemberitahuannya diberikan ke admin.
 - Kontak dari impor Excel tidak memicu aturan.
 - Aturan deal yang diam dicek tiap jam, pukul 08.00-20.00 WIB, oleh scheduler. Aturan lain langsung jalan.
+
+## Formulir website
+
+Pengaturan > Formulir website, khusus manajer dan admin. Pengunjung mengisi formulir tanpa login, lalu otomatis menjadi kontak dan deal di tahap pertama, dan dibagi bergiliran ke sales yang dipilih. Paling banyak 20 formulir per perusahaan.
+
+- Tombol "Pasang" memberi tautan untuk dibagikan dan kode untuk ditempel di website. Alamatnya memakai `APP_URL`, jadi di laptop hanya bisa dicoba dari laptop itu sendiri.
+- Isiannya bisa dipilih, termasuk kolom tambahan kontak. Nomor WhatsApp atau email selalu ditanyakan, supaya orangnya bisa dihubungi.
+- Penanggung jawabnya mendapat pemberitahuan lonceng. Otomatisasi "ada kontak baru" juga ikut jalan.
+- Kontak yang sudah ada dikenali dari nomor telepon, lalu email. Datanya tidak diubah dan penanggung jawabnya tetap; isian barunya masuk ke riwayat. Deal yang masih berjalan dipakai lagi.
+- Isian robot ditahan dengan kolom jebakan, jeda waktu minimal, dan batas kiriman: 10 per menit dari satu alamat internet, 200 per jam untuk satu formulir.
+- Menghapus formulir atau mematikan "Formulir dibuka" langsung menutup tautannya. Data yang sudah masuk tetap ada.
 
 ## Kolom tambahan
 

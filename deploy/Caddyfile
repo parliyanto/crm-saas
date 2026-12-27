@@ -6,10 +6,13 @@ GANTI-domain-anda {
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options nosniff
-		X-Frame-Options SAMEORIGIN
 		Referrer-Policy strict-origin-when-cross-origin
 		-Server
 	}
+
+	# Hanya formulir yang boleh tampil di dalam website lain.
+	@selain-formulir not path /formulir/*
+	header @selain-formulir X-Frame-Options SAMEORIGIN
 
 	php_fastcgi unix//run/php/crm.sock
 	file_server
