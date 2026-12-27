@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Contacts;
 use App\Enums\CustomFieldEntity;
 use App\Enums\LeadSource;
 use App\Filament\Resources\Activities\RelationManagers\ActivitiesRelationManager;
+use App\Filament\Resources\Tickets\RelationManagers\TicketsRelationManager;
 use App\Filament\Support\CustomFields;
 use App\Filament\Support\Fields;
 use App\Models\Contact;
@@ -130,7 +131,7 @@ class ContactResource extends Resource
 
     public static function getRelations(): array
     {
-        return [ActivitiesRelationManager::class];
+        return [ActivitiesRelationManager::class, TicketsRelationManager::class];
     }
 
     public static function getPages(): array

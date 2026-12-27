@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\MessageStatus;
 use App\Models\Concerns\BelongsToWorkspace;
 use App\Support\Phone;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -47,7 +48,10 @@ class Chat extends Model
         return $this->hasMany(ChatMessage::class);
     }
 
-    /** Sales melihat chat kontaknya sendiri, ditambah chat baru yang belum ada penanggung jawabnya. */
+    /**
+     * Sales melihat chat kontaknya sendiri, ditambah chat baru yang belum ada penanggung jawabnya dan
+     * chat pelanggan yang tiketnya sedang ia tangani.
+     */
     #[Scope]
     protected function visibleTo(Builder $query, User $user): void
     {
@@ -56,7 +60,10 @@ class Chat extends Model
         }
 
         $query->whereHas('contact', fn (Builder $query) => $query
-            ->where(fn (Builder $query) => $query->where('owner_id', $user->getKey())->orWhereNull('owner_id')));
+            ->where(fn (Builder $query) => $query
+                ->where('owner_id', $user->getKey())
+                ->orWhereNull('owner_id')
+                ->orWhereHas('tickets', fn (Builder $query) => $query->unresolved()->where('owner_id', $user->getKey()))));
     }
 
     #[Scope]
@@ -73,6 +80,14 @@ class Chat extends Model
     public function phone(): ?string
     {
         return $this->wa_id === null ? null : '+'.$this->wa_id;
+    }
+
+    /** Pesan pelanggan sejak balasan terakhir tim, untuk mengisi tiket baru. */
+    public function unansweredText(): string
+    {
+        $lastReply = $this->messages()->where('status', '!=', MessageStatus::Received)->max('id') ?? 0;
+
+        return $this->messages()->where('id', '>', $lastReply)->whereNotNull('body')->orderBy('id')->pluck('body')->join("\n");
     }
 
     public function isWindowOpen(): bool

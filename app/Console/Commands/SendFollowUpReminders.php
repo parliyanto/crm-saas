@@ -4,18 +4,22 @@ namespace App\Console\Commands;
 
 use App\Filament\Resources\Activities\ActivityResource;
 use App\Models\Activity;
+use App\Models\Scopes\WorkspaceScope;
+use App\Models\Ticket;
 use App\Models\Workspace;
 use App\Support\CurrentWorkspace;
+use App\Support\TicketNotifier;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Illuminate\Console\Command;
+use Illuminate\Database\Eloquent\Builder;
 
-/** Mengirim notifikasi lonceng saat follow-up jatuh tempo. Dijalankan scheduler tiap menit. */
+/** Mengirim notifikasi lonceng saat follow-up jatuh tempo atau tiket lewat batas waktu. Dijalankan scheduler tiap menit. */
 class SendFollowUpReminders extends Command
 {
     protected $signature = 'crm:remind';
 
-    protected $description = 'Ingatkan follow-up yang sudah jatuh tempo';
+    protected $description = 'Ingatkan follow-up dan tiket yang sudah jatuh tempo';
 
     public function handle(CurrentWorkspace $current): int
     {
@@ -25,11 +29,20 @@ class SendFollowUpReminders extends Command
             ->whereNull('reminded_at')
             ->whereBetween('due_at', [now()->subDay(), now()]);
 
-        $workspaces = Workspace::accessible()->whereIn('id', $due->clone()->select('workspace_id'))->get();
+        $tickets = Ticket::withoutGlobalScopes([WorkspaceScope::class])
+            ->active()
+            ->whereNull('reminded_at')
+            ->whereBetween('due_at', [now()->subDay(), now()]);
+
+        $workspaces = Workspace::accessible()
+            ->where(fn (Builder $query) => $query
+                ->whereIn('id', $due->select('workspace_id'))
+                ->orWhereIn('id', $tickets->select('workspace_id')))
+            ->get();
         $sent = 0;
 
         foreach ($workspaces as $workspace) {
-            $sent += $current->run($workspace, fn (): int => $this->remind($workspace));
+            $sent += $current->run($workspace, fn (): int => $this->remind($workspace) + $this->remindTickets());
         }
 
         $this->info("{$sent} pengingat dikirim.");
@@ -66,6 +79,25 @@ class SendFollowUpReminders extends Command
                     ->sendToDatabase($activity->owner);
 
                 $sent++;
+            });
+
+        return $sent;
+    }
+
+    private function remindTickets(): int
+    {
+        $sent = 0;
+
+        Ticket::active()
+            ->whereNull('reminded_at')
+            ->whereBetween('due_at', [now()->subDay(), now()])
+            ->with(['owner.workspaces', 'contact'])
+            ->eachById(function (Ticket $ticket) use (&$sent): void {
+                $claimed = Ticket::whereKey($ticket->id)->whereNull('reminded_at')->toBase()->update(['reminded_at' => now()]);
+
+                if ($claimed && TicketNotifier::overdue($ticket)) {
+                    $sent++;
+                }
             });
 
         return $sent;

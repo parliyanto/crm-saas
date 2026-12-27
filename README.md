@@ -101,8 +101,9 @@ Halaman Target. Sales melihat miliknya sendiri; manajer dan admin melihat semua 
 | | Sales | Manajer | Admin |
 |---|---|---|---|
 | Kontak, deal, penawaran, dan follow-up | miliknya | semua | semua |
+| Tiket | yang ditangani dan dari kontaknya | semua | semua |
 | Menghapus data | – | ya | ya |
-| Mengubah dan mengimpor katalog produk, tahap pipeline, target, kolom tambahan, otomatisasi, formulir website, dan balasan cepat | – | ya | ya |
+| Mengubah dan mengimpor katalog produk, tahap pipeline, target, kolom tambahan, otomatisasi, formulir website, batas waktu tiket, dan balasan cepat | – | ya | ya |
 | Tim, undangan, profil perusahaan | – | – | ya |
 
 ## Follow-up
@@ -128,6 +129,18 @@ Mencoba di laptop: Pengaturan > WhatsApp > "Coba dengan nomor contoh". Menerima 
 - Foto, video, suara, dan dokumen dari pelanggan bisa dibuka, maksimal 25 MB per berkas.
 - Penawaran dikirim sebagai PDF langsung dari nomor perusahaan kalau chat-nya masih dalam 24 jam. Selain itu, WhatsApp di perangkat yang dibuka dan hanya tautannya yang terkirim.
 - Perusahaan yang aksesnya tertutup tetap menerima pesan, supaya tidak ada yang hilang setelah membayar.
+
+## Tiket layanan pelanggan
+
+Pelanggan > Tiket. Setiap keluhan atau permintaan pelanggan menjadi satu tiket bernomor (T-1, T-2, dan seterusnya) dengan prioritas, penanggung jawab, dan batas waktu. Dibuat dari menu Tiket, halaman kontak, atau tombol "Buat tiket" di chat WhatsApp.
+
+- Statusnya Baru, Dikerjakan, Menunggu pelanggan, lalu Selesai. Selama menunggu pelanggan, batas waktunya berhenti dan mundur sendiri. Begitu pelanggan membalas di WhatsApp, tiketnya kembali ke Dikerjakan.
+- Batas waktu mengikuti prioritas: mendesak 4 jam, tinggi 8 jam, normal 24 jam, rendah 72 jam. Manajer dan admin mengubahnya lewat "Atur batas waktu". Dihitung siang dan malam, belum mengenal jam kerja; batas satu tiket bisa diubah sendiri.
+- Semua anggota boleh menyerahkan tiket ke rekannya. Yang menangani bisa membuka dan membalas chat pelanggan itu selama tiketnya belum selesai, walau kontaknya milik orang lain.
+- Lonceng berbunyi saat mendapat tiket, saat lewat batas waktu (oleh scheduler), dan saat pelanggan yang ditunggu membalas.
+- Saat menyelesaikan, pelanggan bisa langsung dikabari lewat WhatsApp kalau chat-nya masih dalam 24 jam.
+- Kolom tambahan bisa dipakai untuk membuat kategori tiket sendiri.
+- Catatan dan riwayat tiket hanya dilihat tim, dan tidak bisa diubah.
 
 ## Penawaran
 
@@ -164,7 +177,7 @@ Pengaturan > Formulir website, khusus manajer dan admin. Pengunjung mengisi form
 
 ## Kolom tambahan
 
-Pengaturan > Kolom tambahan, khusus manajer dan admin. Menambah isian sendiri di kontak, perusahaan, atau deal: teks, angka, rupiah, tanggal, pilihan, atau ya/tidak. Paling banyak 30 untuk tiap jenis data.
+Pengaturan > Kolom tambahan, khusus manajer dan admin. Menambah isian sendiri di kontak, perusahaan, deal, atau tiket: teks, angka, rupiah, tanggal, pilihan, atau ya/tidak. Paling banyak 30 untuk tiap jenis data.
 
 - Muncul di form pada bagian "Info tambahan". Di tabel tersembunyi dulu; nyalakan lewat tombol kolom. Pilihan dan ya/tidak bisa dipakai untuk menyaring.
 - Jenis isian tidak bisa diganti setelah dibuat. Nama kolom dan nama pilihan bisa diganti kapan saja.

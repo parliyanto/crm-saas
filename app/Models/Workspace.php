@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\Role;
 use App\Enums\StageType;
+use App\Enums\TicketPriority;
 use App\Models\Concerns\HasSubscription;
 use App\Support\CurrentWorkspace;
 use App\Support\LocalTime;
@@ -33,14 +34,14 @@ class Workspace extends Model
         'name', 'address', 'phone', 'email', 'tax_id', 'quote_tax_rate', 'quote_terms',
     ];
 
-    protected $attributes = ['quote_tax_rate' => 0, 'suspended_at' => null, 'plan_id' => null, 'active_until' => null, 'billing_notice' => null];
+    protected $attributes = ['quote_tax_rate' => 0, 'suspended_at' => null, 'plan_id' => null, 'active_until' => null, 'billing_notice' => null, 'ticket_hours' => null];
 
     // Catatan pemilik jangan sampai terkirim ke browser pelanggan.
     protected $hidden = ['suspension_note'];
 
     protected function casts(): array
     {
-        return ['quote_tax_rate' => 'decimal:2', 'suspended_at' => 'datetime', 'active_until' => 'immutable_date'];
+        return ['quote_tax_rate' => 'decimal:2', 'suspended_at' => 'datetime', 'active_until' => 'immutable_date', 'ticket_hours' => 'array'];
     }
 
     protected static function booted(): void
@@ -68,6 +69,14 @@ class Workspace extends Model
 
             return $workspace;
         });
+    }
+
+    /** @return array<string, int> prioritas tiket => batas waktu dalam jam */
+    public function ticketHours(): array
+    {
+        return collect(TicketPriority::cases())
+            ->mapWithKeys(fn (TicketPriority $priority): array => [$priority->value => (int) ($this->ticket_hours[$priority->value] ?? $priority->defaultHours())])
+            ->all();
     }
 
     public function isSuspended(): bool
@@ -142,6 +151,11 @@ class Workspace extends Model
     public function activities(): HasMany
     {
         return $this->hasMany(Activity::class);
+    }
+
+    public function tickets(): HasMany
+    {
+        return $this->hasMany(Ticket::class);
     }
 
     public function chats(): HasMany

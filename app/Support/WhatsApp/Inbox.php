@@ -9,6 +9,7 @@ use App\Jobs\DownloadChatMedia;
 use App\Models\Chat;
 use App\Models\ChatMessage;
 use App\Models\Contact;
+use App\Models\Ticket;
 use App\Models\User;
 use App\Models\WhatsAppConnection;
 use App\Support\CurrentWorkspace;
@@ -105,6 +106,8 @@ class Inbox
         if ($isNew) {
             $this->notify($chat, $incoming->preview());
         }
+
+        Ticket::customerReplied($chat->contact);
     }
 
     /** @param array{phone: ?string, user: ?string, name: ?string} $sender */

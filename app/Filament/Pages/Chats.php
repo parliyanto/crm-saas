@@ -5,11 +5,13 @@ namespace App\Filament\Pages;
 use App\Filament\Resources\Contacts\ContactResource;
 use App\Filament\Resources\Deals\DealResource;
 use App\Filament\Resources\QuickReplies\QuickReplyResource;
+use App\Filament\Resources\Tickets\TicketResource;
 use App\Filament\Support\Fields;
 use App\Models\Chat;
 use App\Models\Deal;
 use App\Models\QuickReply;
 use App\Models\Stage;
+use App\Models\Ticket;
 use App\Models\WhatsAppConnection;
 use App\Support\WhatsApp\Attachment;
 use App\Support\WhatsApp\Demo;
@@ -20,6 +22,7 @@ use BackedEnum;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
@@ -31,6 +34,7 @@ use Filament\Support\Components\Attributes\Exposed;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Renderless;
 use Livewire\Attributes\Url;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
@@ -265,6 +269,33 @@ class Chats extends Page
             });
     }
 
+    public function ticketAction(): Action
+    {
+        return Action::make('ticket')
+            ->label('Buat tiket')
+            ->color('gray')
+            ->visible(fn (): bool => $this->selected()?->contact !== null)
+            ->modalHeading(fn (): string => "Tiket baru untuk {$this->selected()->name()}")
+            ->modalSubmitActionLabel('Simpan')
+            ->modalWidth('lg')
+            ->schema([
+                TextInput::make('subject')->label('Masalah atau permintaannya')->placeholder('Contoh: Barang rusak saat diterima')->required()->maxLength(255),
+                Textarea::make('description')->label('Penjelasan')->default(fn (): string => Str::limit($this->selected()->unansweredText(), 4900))->rows(4)->maxLength(5000),
+                TicketResource::priorityField(),
+                TicketResource::ownerField()->default(fn (): int => $this->selected()->contact->owner_id ?? auth()->id()),
+            ])
+            ->action(fn (array $data) => $this->attempt(function () use ($data): void {
+                $chat = $this->selectedOrFail();
+                app(Messenger::class)->claim($chat, auth()->user());
+                $ticket = Ticket::create([...$data, 'contact_id' => $chat->contact_id]);
+                $this->dispatch('refresh-sidebar');
+
+                Notification::make()->success()->title("Tiket {$ticket->code()} dibuat")
+                    ->actions([Action::make('open')->label('Buka tiket')->url(TicketResource::getUrl('edit', ['record' => $ticket]))])
+                    ->send();
+            }));
+    }
+
     public function templateAction(): Action
     {
         return Action::make('template')
@@ -345,6 +376,8 @@ class Chats extends Page
             'quickRepliesUrl' => QuickReplyResource::canAccess() ? QuickReplyResource::getUrl() : null,
             'hasOlder' => $messages->count() > $this->limit,
             'days' => $messages->take($this->limit)->reverse()->groupBy(fn ($message): string => $message->sent_at->timezone(config('crm.timezone'))->toDateString()),
+            'tickets' => $selected?->contact_id === null ? [] : Ticket::visibleTo(auth()->user())->unresolved()->where('contact_id', $selected->contact_id)->orderBy('due_at')->get()
+                ->map(fn (Ticket $ticket): array => ['ticket' => $ticket, 'url' => TicketResource::getUrl('edit', ['record' => $ticket])]),
             'contactUrl' => $selected?->contact && auth()->user()->can('update', $selected->contact)
                 ? ContactResource::getUrl('edit', ['record' => $selected->contact])
                 : null,

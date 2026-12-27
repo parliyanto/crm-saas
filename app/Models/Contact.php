@@ -62,6 +62,11 @@ class Contact extends Model
         return $this->hasMany(Deal::class);
     }
 
+    public function tickets(): HasMany
+    {
+        return $this->hasMany(Ticket::class);
+    }
+
     public function tags(): BelongsToMany
     {
         return $this->belongsToMany(Tag::class)->using(ContactTag::class);

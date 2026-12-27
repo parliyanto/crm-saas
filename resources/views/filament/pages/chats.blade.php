@@ -131,10 +131,15 @@
                                 {{ $selected->contact?->owner?->name ?? 'Belum ada yang menangani' }}
                                 @if ($contactUrl) · <a href="{{ $contactUrl }}">Buka kontak</a> @endif
                             </div>
+                            @foreach ($tickets as ['ticket' => $ticket, 'url' => $url])
+                                <div class="ch-small">
+                                    Tiket <a href="{{ $url }}">{{ $ticket->code() }} {{ $ticket->subject }}</a> · {{ $ticket->status->getLabel() }}@if ($ticket->isOverdue()), <span class="ch-wait">terlambat</span>@endif
+                                </div>
+                            @endforeach
                         </div>
                         <div class="ch-actions">
                             <span class="ch-back"><x-filament::button color="gray" size="sm" wire:click="open(null)">Kembali</x-filament::button></span>
-                            @foreach ([$this->claimAction, $this->assignAction, $this->doneAction, $this->dealAction, $this->demoAction] as $action)
+                            @foreach ([$this->claimAction, $this->assignAction, $this->doneAction, $this->dealAction, $this->ticketAction, $this->demoAction] as $action)
                                 @if ($action->isVisible()) {{ $action->size('sm') }} @endif
                             @endforeach
                         </div>
