@@ -12,17 +12,15 @@ use App\Models\User;
 use App\Models\Workspace;
 use App\Support\Import\ContactImporter;
 use App\Support\Import\Spreadsheet;
-use Filament\Schemas\Components\Wizard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportTesting\Testable;
-use Livewire\Livewire;
+use Tests\Concerns\UploadsImportFile;
 use Tests\TestCase;
 
 class ContactImportTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, UploadsImportFile;
 
     private const HEADER = "Nama;No HP;Email;Perusahaan;Sumber;Tag;Catatan\n";
 
@@ -42,17 +40,7 @@ class ContactImportTest extends TestCase
 
     private function upload(string $content, string $name = 'kontak.csv'): Testable
     {
-        // Penanda langkah di browser tidak ikut tersimpan di server, jadi asalnya disebut di sini.
-        Testable::macro('leaveStep', function (int $index): Testable {
-            /** @var Testable $this */
-            $wizard = $this->instance()->form->getComponent(fn ($component): bool => $component instanceof Wizard);
-
-            return $this->call('callSchemaComponentMethod', $wizard->getKey(), 'nextStep', [$index]);
-        });
-
-        return Livewire::test(ImportContacts::class)
-            ->set('data.file', UploadedFile::fake()->createWithContent($name, $content))
-            ->leaveStep(0);
+        return $this->uploadTo(ImportContacts::class, $content, $name);
     }
 
     public function test_full_import_from_upload_to_result(): void

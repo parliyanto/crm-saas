@@ -83,7 +83,7 @@ Halaman pertama setelah masuk. Sales melihat angkanya sendiri; manajer dan admin
 |---|---|---|---|
 | Kontak, deal, penawaran, dan follow-up | miliknya | semua | semua |
 | Menghapus data | – | ya | ya |
-| Mengubah katalog produk, tahap pipeline, dan balasan cepat | – | ya | ya |
+| Mengubah dan mengimpor katalog produk, tahap pipeline, dan balasan cepat | – | ya | ya |
 | Tim, undangan, profil perusahaan | – | – | ya |
 
 ## Follow-up
@@ -119,12 +119,14 @@ Buat dari halaman deal lewat tombol "Buat penawaran". Alurnya: draf, terkirim, l
 - Kop, PPN, dan syarat awal diatur admin di Profil perusahaan (menu nama perusahaan di kiri atas).
 - Tautan pelanggan memakai `APP_URL`. Selama isinya `localhost`, tautan hanya bisa dibuka di laptop ini.
 
-## Impor kontak
+## Impor kontak dan produk
 
-Kontak > Impor dari Excel. Menerima `.xlsx` dan CSV, maksimal 2.000 baris dan 5 MB; `.xls` lama harus disimpan ulang sebagai `.xlsx`.
+Tombol "Impor dari Excel" ada di halaman Kontak dan Produk. Menerima `.xlsx` dan CSV, maksimal 2.000 baris dan 5 MB; `.xls` lama harus disimpan ulang sebagai `.xlsx`.
 
 - Kolom dicocokkan otomatis dan bisa diubah. Hasilnya diperiksa dulu, baru disimpan.
 - Kontak dobel dikenali dari nomor telepon, lalu email. Bawaannya dilewati; bisa juga dipakai untuk mengisi kolom yang masih kosong.
+- Produk dobel dikenali dari namanya. Bawaannya dilewati; nyalakan "Perbarui harga produk yang sudah ada" untuk mengganti harga dari daftar baru.
+- Harga yang tidak jelas (misalnya `1.5` atau `120rb`) ditolak, tidak ditebak. Kolom harga beli atau modal tidak pernah dipilih otomatis.
 - Baris yang tidak masuk bisa diunduh beserta alasannya selama 1 jam.
 - Kontak yang diimpor sales selalu menjadi miliknya. File unggahan dihapus setelah impor berhasil.
 - Impor 2.000 baris butuh sekitar 11 detik di laptop, jadi batas waktu server web minimal 60 detik.

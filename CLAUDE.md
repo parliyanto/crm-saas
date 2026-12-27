@@ -5,6 +5,7 @@ SaaS CRM multi-perusahaan. Laravel 13, Filament 5, PHP 8.4. Antarmuka berbahasa 
 ## Perintah
 - PHP 8.4 ada di `.tools/php` (tidak masuk git). `php` global di laptop ini masih 8.2 dan tidak cukup.
 - `.\crm serve`, `.\crm migrate`, `.\crm test --parallel`
+- Jangan menjalankan dua proses tes tanpa `--parallel` bersamaan: folder unggahan palsunya sama, jadi saling menghapus file.
 - Format kode: `.tools/php/php.exe vendor/bin/pint`
 
 ## Istilah
@@ -39,4 +40,5 @@ SaaS CRM multi-perusahaan. Laravel 13, Filament 5, PHP 8.4. Antarmuka berbahasa 
 - Kunci sandbox dan halaman bayar contoh tidak boleh memperpanjang langganan di production (`Midtrans::make()`).
 - Midtrans memisahkan Signature Secret Key dari Server Key sejak 28 Oktober 2026. Tanda tangan notifikasi sengaja tidak dipakai karena statusnya selalu ditanyakan ulang.
 - Isi modal Filament tidak ada di `assertSee`; di tes pakai `assertMountedActionModalSee`.
+- Impor dari file: halaman mewarisi `ImportPage`, aturannya mewarisi `Importer`. Harga dari file hanya dibaca lewat `Rupiah::fromText()`, bukan `Rupiah::parse()` (yang hanya untuk kolom form).
 - Method Livewire yang dipanggil browser harus diberi `#[Exposed]`.

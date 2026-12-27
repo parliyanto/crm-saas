@@ -1,4 +1,3 @@
-@php use App\Filament\Resources\Contacts\ContactResource; @endphp
 <div class="im">
     <style>
         .im { --line: var(--gray-200); --muted: var(--gray-600); color: var(--gray-950); }
@@ -18,15 +17,15 @@
     @if ($summary)
         @php $count = fn (int $value) => number_format($value, 0, ',', '.'); @endphp
         <div class="im-lead">
-            {{ $count($summary['new']) }} kontak baru {{ $done ? 'sudah masuk' : 'akan ditambahkan' }}
+            {{ $count($summary['new']) }} {{ $noun }} baru {{ $done ? 'sudah masuk' : 'akan ditambahkan' }}
         </div>
         <div class="im-list">
             <div>{{ $count($summary['total']) }} baris dibaca dari file</div>
             @if ($summary['update'])
-                <div>{{ $count($summary['update']) }} kontak lama {{ $done ? 'sudah dilengkapi' : 'akan dilengkapi' }}</div>
+                <div>{{ $count($summary['update']) }} {{ $noun }} lama {{ $done ? 'sudah' : 'akan' }} {{ $updateVerb }}</div>
             @endif
             @if ($summary['skip'])
-                <div>{{ $count($summary['skip']) }} baris dilewati karena dobel</div>
+                <div>{{ $count($summary['skip']) }} baris dilewati karena dobel atau sudah ada</div>
             @endif
             @if ($summary['error'])
                 <div>{{ $count($summary['error']) }} baris bermasalah dan {{ $done ? 'tidak masuk' : 'tidak akan masuk' }}</div>
@@ -37,7 +36,7 @@
             <h3>Contoh hasilnya</h3>
             <div class="im-scroll">
                 <table>
-                    <thead><tr><th>Nama</th><th>Telepon</th><th>Email</th><th>Perusahaan</th><th>Tag</th></tr></thead>
+                    <thead><tr>@foreach (array_keys($summary['samples'][0]) as $label)<th>{{ $label }}</th>@endforeach</tr></thead>
                     <tbody>
                         @foreach ($summary['samples'] as $row)
                             <tr>
@@ -70,11 +69,11 @@
 
         @if ($done)
             <div class="im-actions">
-                <x-filament::button tag="a" :href="ContactResource::getUrl()">Lihat kontak</x-filament::button>
+                <x-filament::button tag="a" :href="$listUrl">Lihat {{ $noun }}</x-filament::button>
                 @if (isset($summary['download']))
                     <x-filament::button color="gray" wire:click="downloadProblems">Unduh baris yang tidak masuk</x-filament::button>
                 @endif
-                <x-filament::button tag="a" color="gray" :href="ContactResource::getUrl('import')">Impor file lain</x-filament::button>
+                <x-filament::button tag="a" color="gray" :href="$importUrl">Impor file lain</x-filament::button>
             </div>
         @endif
     @endif

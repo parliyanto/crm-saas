@@ -5,6 +5,7 @@ namespace App\Filament\Support;
 use App\Models\User;
 use App\Support\CurrentWorkspace;
 use App\Support\Phone;
+use App\Support\Rupiah;
 use Closure;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -55,7 +56,7 @@ class Fields
             ->numeric()
             ->integer()
             ->minValue(0)
-            ->maxValue(999_999_999_999)
+            ->maxValue(Rupiah::MAX)
             ->default(0)
             ->required();
     }

@@ -12,13 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
-/**
- * Impor kontak ke workspace yang sedang aktif.
- *
- * analyze() menentukan nasib tiap baris tanpa menulis apa pun; run() memakai hasil yang sama,
- * jadi pratinjau dan hasil akhirnya tidak bisa berbeda aturan.
- */
-class ContactImporter
+class ContactImporter extends Importer
 {
     public const FIELDS = [
         'name' => 'Nama',
@@ -31,7 +25,7 @@ class ContactImporter
         'notes' => 'Catatan',
     ];
 
-    private const ALIASES = [
+    protected const ALIASES = [
         'name' => ['nama', 'name', 'nama lengkap', 'nama kontak', 'nama pelanggan', 'nama customer', 'nama konsumen', 'pelanggan', 'customer', 'konsumen', 'kontak', 'full name', 'contact name'],
         'email' => ['email', 'e mail', 'alamat email', 'email address', 'surel'],
         'company' => ['perusahaan', 'nama perusahaan', 'company', 'company name', 'instansi', 'nama instansi', 'organisasi', 'toko', 'nama toko', 'pt'],
@@ -45,35 +39,18 @@ class ContactImporter
 
     /** @param array<string, int|null> $columns kolom CRM => urutan kolom di file */
     public function __construct(
-        private readonly array $columns,
+        protected readonly array $columns,
         private readonly User $user,
         private readonly ?int $ownerId = null,
         private readonly bool $fillEmpty = false,
         private readonly ?string $extraTag = null,
     ) {}
 
-    /**
-     * @param  list<string>  $headers
-     * @return array<string, int|null>
-     */
     public static function guessColumns(array $headers): array
     {
-        $normalized = array_map(
-            fn (string $header): string => trim(preg_replace('/[^a-z0-9]+/', ' ', Str::lower(Str::ascii($header)))),
-            $headers,
-        );
-        $guess = array_fill_keys(array_keys(self::FIELDS), null);
+        $guess = parent::guessColumns($headers);
 
-        foreach (self::ALIASES as $field => $aliases) {
-            foreach ($aliases as $alias) {
-                if (($index = array_search($alias, $normalized, true)) !== false) {
-                    $guess[$field] = $index;
-                    break;
-                }
-            }
-        }
-
-        foreach ($normalized as $index => $header) {
+        foreach (self::normalize($headers) as $index => $header) {
             if (array_intersect(explode(' ', $header), self::PHONE_WORDS)) {
                 $guess['phone'] = $index;
                 break;
@@ -180,14 +157,7 @@ class ContactImporter
      */
     private function map(array $cells): array
     {
-        $value = function (string $field) use ($cells): ?string {
-            $index = $this->columns[$field] ?? null;
-            $text = $index === null ? '' : ($cells[$index] ?? '');
-
-            // Tanda "-" lazim dipakai untuk mengisi sel kosong.
-            return in_array($text, ['', '-', '–', 'N/A', 'n/a'], true) ? null : $text;
-        };
-
+        $value = fn (string $field): ?string => $this->value($cells, $field);
         $notes = $value('notes');
         $source = $this->source($value('source'));
 

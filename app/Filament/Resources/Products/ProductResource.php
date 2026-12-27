@@ -67,11 +67,14 @@ class ProductResource extends Resource
                 DeleteAction::make()->modalDescription('Penawaran yang sudah memakai produk ini tidak berubah.'),
             ])
             ->emptyStateHeading('Belum ada produk')
-            ->emptyStateDescription('Simpan nama, satuan, dan harga barang atau jasa sekali saja, lalu pilih saat membuat penawaran.');
+            ->emptyStateDescription('Simpan nama, satuan, dan harga barang atau jasa sekali saja, satu per satu atau dari Excel, lalu pilih saat membuat penawaran.');
     }
 
     public static function getPages(): array
     {
-        return ['index' => Pages\ManageProducts::route('/')];
+        return [
+            'index' => Pages\ManageProducts::route('/'),
+            'import' => Pages\ImportProducts::route('/import'),
+        ];
     }
 }
