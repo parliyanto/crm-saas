@@ -28,7 +28,7 @@ SaaS CRM multi-perusahaan. Laravel 13, Filament 5, PHP 8.4. Antarmuka berbahasa 
 - Production memakai PostgreSQL. Query dengan `groupBy` tidak boleh membawa `orderBy` (pakai `reorder()`), dan kolom yang bisa kosong diurutkan dengan `nulls last`. Cara menjalankan tes di PostgreSQL ada di README.
 - Semua panel memakai sesi yang sama, jadi panel baru dengan login juga harus memasang `multiFactorAuthentication`.
 - Email yang dikirim dari dalam transaksi harus lewat antrean (`ShouldQueue`).
-- Pengaturan server baru: tambahkan ke `deploy/env.production` dan `crm:check`.
+- Pengaturan server baru: tambahkan ke `deploy/env.production` dan `crm:check`. Perubahan di `deploy/` diuji di Ubuntu 24.04 sungguhan (misalnya WSL) sebelum dipakai di server; `pasang.sh` harus aman dijalankan ulang.
 - Kolom tanggal di SQLite tersimpan dengan jam, jadi query hanya memakai `>=` dan `<`, bukan `<=` atau `=`.
 - Halaman publik (`/undangan`, `/penawaran`) mencari data dengan token, lalu menjalankan sisanya di dalam `CurrentWorkspace::run()`.
 - WhatsApp: panggilan ke Meta hanya lewat `Graph`, mengirim lewat `Messenger`, pesan masuk lewat `Inbox` (harus aman diulang, karena Meta mengirim ulang). Kegagalan selalu berupa `GraphError` yang pesannya siap dibaca pengguna.

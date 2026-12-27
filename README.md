@@ -167,4 +167,4 @@ Tutup jendela PowerShell itu setelahnya, supaya pengaturan databasenya tidak ter
 
 ## Rilis
 
-Langkahnya ada di [PASANG-DI-SERVER.md](PASANG-DI-SERVER.md). `php artisan crm:check` memeriksa apakah semua pengaturan server sudah benar.
+Langkahnya ada di [PASANG-DI-SERVER.md](PASANG-DI-SERVER.md); sebagian besar dikerjakan `deploy/pasang.sh`. `php artisan crm:check` memeriksa apakah semua pengaturan server sudah benar.

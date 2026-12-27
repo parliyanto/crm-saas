@@ -62,11 +62,11 @@ class CheckRelease extends Command
             'Verifikasi dua langkah wajib untuk pemilik' => [config('crm.owner_2fa'), 'CRM_OWNER_2FA=true'],
             'Akun pemilik sudah memakainya' => [
                 $owners->isNotEmpty() && $owners->every(fn (User $owner): bool => filled($owner->getAppAuthenticationSecret())),
-                $owners->isEmpty() ? 'php artisan crm:owner email@anda.com' : 'masuk ke /pemilik dan ikuti petunjuknya',
+                $owners->isEmpty() ? 'sudo crm crm:owner email@anda.com' : 'masuk ke /pemilik dan ikuti petunjuknya',
             ],
             'Pengiriman lewat antrean' => [config('queue.default') !== 'sync', 'QUEUE_CONNECTION=database'],
             'Antrean berjalan' => [$oldestJob === null || $oldestJob > now()->subMinutes(5)->timestamp, 'layanan crm-worker mati atau macet'],
-            'Tidak ada email yang gagal' => [DB::table('failed_jobs')->doesntExist(), 'php artisan queue:failed, lalu queue:retry all'],
+            'Tidak ada email yang gagal' => [DB::table('failed_jobs')->doesntExist(), 'sudo crm queue:failed, lalu sudo crm queue:retry all'],
             'Tugas terjadwal berjalan' => [(int) Cache::get(self::HEARTBEAT) > now()->subMinutes(5)->timestamp, 'cron belum dipasang atau mati'],
         ];
     }

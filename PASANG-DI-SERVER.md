@@ -1,121 +1,92 @@
 # Memasang CRM di server
 
-Untuk satu server Ubuntu 24.04. Ganti `crm.domainanda.com` dengan domain Anda. Semua perintah dijalankan di server lewat SSH, kecuali yang ditandai **(laptop)**.
+Untuk satu server Ubuntu 24.04. Ganti `crm.domainanda.com` dengan domain Anda dan `IP-SERVER` dengan alamat IP server. Kalau penyedia VPS memberi nama pengguna selain `root` (misalnya `ubuntu`), ganti `root` dengan nama itu.
+
+Perintah **(laptop)** dijalankan di PowerShell, di folder CRM. Perintah **(server)** dijalankan setelah masuk lewat `ssh root@IP-SERVER`.
 
 ## 1. Yang disiapkan
 
-- **VPS** Ubuntu 24.04, RAM minimal 2 GB, lokasi Jakarta atau Singapura.
-- **Domain** dengan catatan DNS `A` untuk `crm.domainanda.com` ke IP server. Kalau memakai Cloudflare, pilih "DNS only".
-- **Layanan email SMTP**. Penyedianya akan memberi catatan DNS (SPF dan DKIM); pasang semuanya supaya email tidak masuk spam.
-- **Repositori Git privat**, misalnya di GitHub.
+- **VPS** Ubuntu 24.04 yang masih kosong, RAM minimal 2 GB, disk minimal 20 GB, lokasi Jakarta atau Singapura.
+- **Domain** dengan catatan DNS `A` untuk `crm.domainanda.com` ke IP server. Kalau memakai Cloudflare, pilih "DNS only". Pasang ini lebih dulu, karena bisa butuh waktu sampai aktif.
+- **Layanan email SMTP**. Yang dicatat: host, port, username, kata sandi, dan alamat pengirim. Penyedianya juga memberi catatan DNS (SPF dan DKIM); pasang semuanya supaya email tidak masuk spam.
 
-## 2. Kirim kode ke Git **(laptop)**
+## 2. Amankan pintu masuk
 
-Di folder CRM (repositorinya sudah dibuat, tinggal disambungkan):
+Server baru langsung dicoba-coba oleh bot yang menebak kata sandi. Ganti kata sandi dengan kunci.
+
+**(laptop)** Buat kunci (tekan Enter untuk semua pertanyaan) dan kirim ke server. Lewati baris pertama kalau berkas `id_ed25519` sudah ada.
+
+    ssh-keygen -t ed25519
+    Get-Content $env:USERPROFILE\.ssh\id_ed25519.pub | ssh root@IP-SERVER "mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys"
+    ssh root@IP-SERVER
+
+Baris terakhir harus masuk **tanpa** meminta kata sandi. Kalau sudah, matikan kata sandinya **(server)**:
+
+    echo 'PasswordAuthentication no' | sudo tee /etc/ssh/sshd_config.d/00-kunci.conf
+    sudo systemctl restart ssh
+
+Jangan tutup jendela ini dulu. Buka jendela PowerShell baru dan pastikan `ssh root@IP-SERVER` masih bisa masuk. Kalau laptop hilang, server masih bisa dibuka lewat konsol di situs penyedia VPS.
+
+## 3. Kirim kode ke server
+
+**(server)** Buat tempat kodenya:
+
+    sudo apt-get update && sudo apt-get install -y git
+    sudo install -d -o $USER /srv/crm.git
+    git init --bare -b main /srv/crm.git
+
+**(laptop)** Kirim kodenya. `git status` harus menjawab "nothing to commit"; kalau belum, simpan dulu dengan `git add .` dan `git commit -m "Isi perubahannya"`.
 
     git status
-    git remote add origin git@github.com:AKUN/crm.git
-    git push -u origin main
+    git remote add server ssh://root@IP-SERVER/srv/crm.git
+    git push server main
 
-`git status` harus menjawab "nothing to commit". Kalau masih ada perubahan, simpan dulu dengan `git add .` dan `git commit -m "Isi perubahannya"`.
+## 4. Pasang
 
-## 3. Pasang program
+**(server)**
 
-    sudo timedatectl set-timezone Asia/Jakarta
-    sudo add-apt-repository -y ppa:ondrej/php
-    sudo apt install -y debian-keyring debian-archive-keyring apt-transport-https curl
-    curl -1sLf https://dl.cloudsmith.io/public/caddy/stable/gpg.key | sudo gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
-    curl -1sLf https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt | sudo tee /etc/apt/sources.list.d/caddy-stable.list
-    sudo chmod o+r /usr/share/keyrings/caddy-stable-archive-keyring.gpg /etc/apt/sources.list.d/caddy-stable.list
-    sudo apt update
-    sudo apt install -y caddy postgresql git unzip composer php8.4-{fpm,cli,pgsql,intl,mbstring,xml,curl,zip,gd,bcmath}
-    sudo update-alternatives --set php /usr/bin/php8.4
+    git --git-dir=/srv/crm.git show main:deploy/pasang.sh > ~/pasang.sh
+    sudo bash ~/pasang.sh
 
-    sudo ufw allow OpenSSH
-    sudo ufw allow 80,443/tcp
-    sudo ufw enable
+Skrip ini menanyakan domain, nama CRM, dan pengaturan email, lalu memasang semuanya: PHP, PostgreSQL, Caddy (https otomatis), firewall, database, jadwal, dan cadangan harian. Butuh sekitar 5 sampai 10 menit. Kalau berhenti di tengah, perbaiki sebabnya lalu jalankan lagi; yang sudah jadi dilewati.
 
-## 4. Pengguna dan database
+Di akhir, skrip menampilkan `APP_KEY`. **Simpan di pengelola kata sandi.** Tanpa kunci itu, verifikasi dua langkah semua akun dan sambungan WhatsApp semua perusahaan harus dipasang ulang setelah pemulihan.
 
-    sudo adduser --system --group --shell /bin/bash --home /home/crm crm
-    sudo install -d -o crm -g crm /var/www/crm
-    sudo install -d -o crm -g crm -m 700 /var/backups/crm
+Untuk mengubah pengaturan nanti:
 
-    openssl rand -hex 24
-    sudo -u postgres createuser --pwprompt crm
-    sudo -u postgres createdb --owner=crm crm
+    sudo nano /var/www/crm/.env
+    sudo crm optimize && sudo systemctl restart crm-worker
 
-Tempel hasil `openssl` saat diminta kata sandi, dan simpan untuk langkah 5.
+`sudo crm ...` adalah singkatan dari `php artisan ...` sebagai pengguna yang benar. Jangan menjalankan `php artisan` langsung sebagai root, karena berkas yang dibuatnya tidak bisa ditulis lagi oleh CRM.
 
-## 5. Ambil dan atur kode
-
-Buat kunci agar server bisa membaca repositori, lalu tambahkan isinya di GitHub: Settings > Deploy keys (tanpa akses tulis).
-
-    sudo -u crm ssh-keygen -t ed25519 -N "" -f /home/crm/.ssh/id_ed25519
-    sudo cat /home/crm/.ssh/id_ed25519.pub
-
-Masuk sebagai pengguna `crm`:
-
-    sudo -iu crm
-    git clone git@github.com:AKUN/crm.git /var/www/crm
-    cd /var/www/crm
-    cp deploy/env.production .env
-    chmod 600 .env
-    nano .env
-
-Isi semua yang bertanda GANTI, `CRM_SUPPORT_CONTACT`, dan `CRM_PAYMENT_INFO`. Lalu:
-
-    composer install --no-dev --optimize-autoloader
-    php artisan key:generate --force
-    php artisan migrate --force
-    php artisan optimize
-    exit
-
-Simpan isi `APP_KEY` dari `.env` di pengelola kata sandi. Tanpa kunci itu, verifikasi dua langkah semua akun dan sambungan WhatsApp semua perusahaan harus dipasang ulang setelah pemulihan.
-
-Setiap kali `.env` diubah, jalankan `php artisan optimize` lagi sebagai pengguna `crm`, lalu `sudo systemctl restart crm-worker`.
-
-## 6. Nyalakan
-
-    cd /var/www/crm
-    sudo cp deploy/php-crm.conf /etc/php/8.4/fpm/pool.d/crm.conf
-    sudo cp deploy/crm-worker.service /etc/systemd/system/
-    sudo cp deploy/crm.cron /etc/cron.d/crm
-    sudo sed 's/GANTI-domain-anda/crm.domainanda.com/' deploy/Caddyfile | sudo tee /etc/caddy/Caddyfile
-
-    sudo systemctl restart php8.4-fpm
-    sudo systemctl enable --now crm-worker
-    sudo systemctl reload caddy
-
-Buka `https://crm.domainanda.com`; halaman login harus muncul.
-
-## 7. Akun pemilik
+## 5. Akun pemilik
 
 1. Daftar di `https://crm.domainanda.com/app/register` dan klik tautan verifikasi yang masuk ke email.
-2. Di server:
-
-       sudo -iu crm
-       cd /var/www/crm
-       php artisan crm:owner email@anda.com
-
+2. **(server)** `sudo crm crm:owner email@anda.com`
 3. Buka `/pemilik`. Anda diminta memasang verifikasi dua langkah (di layar tertulis "autentikasi dua faktor"): pindai kode QR dengan Google Authenticator atau aplikasi sejenis, lalu **simpan kode pemulihannya**.
 4. Sesuaikan harga di menu Paket.
 
-## 8. Periksa
+## 6. Periksa
 
-    php artisan crm:check --mail=email@anda.com
+**(server)**
+
+    sudo crm crm:check --mail=email@anda.com
 
 Semua baris harus OK dan email percobaannya masuk. Perintah ini aman dijalankan kapan saja.
 
 Lalu coba sekali sebagai pelanggan: daftar dengan email lain, buat kontak dan penawaran, dan buka tautan penawarannya dari HP.
 
-## 9. Pembayaran online
+## 7. WhatsApp
+
+Baru bisa dicoba setelah CRM punya alamat https. Masuk sebagai admin perusahaan, buka Pengaturan > WhatsApp, dan ikuti petunjuk di halaman itu. Pakai dulu nomor percobaan gratis dari Meta sebelum memindahkan nomor usaha yang sedang dipakai.
+
+## 8. Pembayaran online
 
 Boleh dilewati; tanpa ini pelanggan membayar lewat transfer sesuai `CRM_PAYMENT_INFO`.
 
 1. Daftar di [midtrans.com](https://midtrans.com) dan lengkapi datanya sampai akun production disetujui. Aktifkan cara bayar yang Anda mau.
 2. Di dashboard, pilih mode **Production**, lalu Settings > Access Keys. Buat Server Key dengan izin Write untuk **Snap**, **Core API**, dan **Expire transaction**, serta pilih **No expiry**. Kuncinya hanya tampil sekali.
-3. Isi `.env` di server, lalu jalankan `php artisan optimize`, `sudo systemctl restart crm-worker`, dan `php artisan crm:check`:
+3. Isi `/var/www/crm/.env` di server, lalu jalankan `sudo crm optimize`, `sudo systemctl restart crm-worker`, dan `sudo crm crm:check`:
 
        MIDTRANS_SERVER_KEY=kunci-anda
        MIDTRANS_PRODUCTION=true
@@ -124,7 +95,7 @@ Boleh dilewati; tanpa ini pelanggan membayar lewat transfer sesuai `CRM_PAYMENT_
 
 Alamat notifikasi (`https://crm.domainanda.com/webhook/midtrans`) dikirim otomatis di setiap tagihan, jadi tidak perlu diisi di dashboard.
 
-## 10. Cadangan
+## 9. Cadangan
 
 Database dicadangkan tiap pukul 02.30 ke `/var/backups/crm` dan disimpan 14 hari. Coba sekali sekarang:
 
@@ -136,14 +107,19 @@ Foto dan dokumen dari chat WhatsApp tidak ada di cadangan database. Berkasnya di
 
 **Memulihkan**, coba sekali sebelum punya pelanggan. Yang ini masuk ke database terpisah, jadi aman:
 
+    sudo ls /var/backups/crm
     sudo -u postgres createdb --owner=crm crm_uji
     sudo -u crm pg_restore --no-owner --dbname=crm_uji /var/backups/crm/NAMA-BERKAS.dump
     sudo -u crm psql crm_uji -c "select count(*) from contacts"
     sudo -u postgres dropdb crm_uji
 
-## 11. Memasang versi baru
+## 10. Memasang versi baru
 
-Kirim perubahan ke Git dari laptop, lalu di server:
+**(laptop)** Kirim perubahannya:
+
+    git push server main
+
+**(server)** Pasang:
 
     sudo bash /var/www/crm/deploy/update.sh
 
@@ -153,11 +129,11 @@ Skrip ini mencadangkan database dulu. CRM menampilkan halaman perbaikan selama p
 
 | Gejala | Yang diperiksa |
 |---|---|
-| Apa pun | `php artisan crm:check` |
+| Apa pun | `sudo crm crm:check` |
 | Halaman error 500 | `/var/www/crm/storage/logs/` |
 | Halaman error 502 | `systemctl status php8.4-fpm` |
 | https tidak jadi | DNS sudah mengarah ke server? `journalctl -u caddy -n 50` |
-| Email tidak sampai | `php artisan queue:failed`, `systemctl status crm-worker`, lalu folder spam |
+| Email tidak sampai | `sudo crm queue:failed`, `systemctl status crm-worker`, lalu folder spam |
 | Pesan WhatsApp tidak masuk | Pengaturan > WhatsApp di akun admin perusahaan itu, lalu `systemctl status crm-worker` |
 | Pembayaran online tidak masuk | `/pemilik` > Pembayaran online > tombol Periksa, lalu `storage/logs` (cari "Midtrans") |
-| HP pemilik hilang | pakai kode pemulihan, atau `php artisan crm:reset-2fa email@anda.com` |
+| HP pemilik hilang | pakai kode pemulihan, atau `sudo crm crm:reset-2fa email@anda.com` |
