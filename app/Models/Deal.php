@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToWorkspace;
+use App\Models\Concerns\HasCustomFields;
 use App\Models\Concerns\HasOwner;
 use Database\Factories\DealFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -17,11 +18,11 @@ use Illuminate\Support\Facades\DB;
 class Deal extends Model
 {
     /** @use HasFactory<DealFactory> */
-    use BelongsToWorkspace, HasFactory, HasOwner, SoftDeletes;
+    use BelongsToWorkspace, HasCustomFields, HasFactory, HasOwner, SoftDeletes;
 
     protected $fillable = [
         'stage_id', 'contact_id', 'company_id', 'owner_id', 'title', 'value',
-        'expected_close_date', 'lost_reason', 'notes',
+        'expected_close_date', 'lost_reason', 'notes', 'custom',
     ];
 
     protected function casts(): array

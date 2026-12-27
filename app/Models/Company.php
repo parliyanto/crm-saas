@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToWorkspace;
+use App\Models\Concerns\HasCustomFields;
 use App\Support\Phone;
 use Database\Factories\CompanyFactory;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -14,10 +15,10 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Company extends Model
 {
     /** @use HasFactory<CompanyFactory> */
-    use BelongsToWorkspace, HasFactory, SoftDeletes;
+    use BelongsToWorkspace, HasCustomFields, HasFactory, SoftDeletes;
 
     protected $fillable = [
-        'name', 'industry', 'phone', 'email', 'website', 'city', 'address', 'notes',
+        'name', 'industry', 'phone', 'email', 'website', 'city', 'address', 'notes', 'custom',
     ];
 
     protected function phone(): Attribute

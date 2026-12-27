@@ -2,8 +2,10 @@
 
 namespace App\Filament\Resources\Deals;
 
+use App\Enums\CustomFieldEntity;
 use App\Enums\StageType;
 use App\Filament\Resources\Activities\RelationManagers\ActivitiesRelationManager;
+use App\Filament\Support\CustomFields;
 use App\Filament\Support\Fields;
 use App\Models\Contact;
 use App\Models\Deal;
@@ -99,6 +101,7 @@ class DealResource extends Resource
                 ->columnSpanFull()
                 ->visible(fn (Get $get): bool => Stage::find($get('stage_id'))?->type === StageType::Lost),
             Textarea::make('notes')->label('Catatan')->rows(3)->maxLength(5000)->columnSpanFull(),
+            CustomFields::section(CustomFieldEntity::Deal),
         ]);
     }
 
@@ -125,6 +128,7 @@ class DealResource extends Resource
                 TextColumn::make('expected_close_date')->label('Perkiraan closing')->date('j M Y')
                     ->sortable(query: fn (Builder $query, string $direction) => $query->orderByRaw('expected_close_date '.($direction === 'desc' ? 'desc' : 'asc').' nulls last'))
                     ->placeholder('–'),
+                ...CustomFields::columns(CustomFieldEntity::Deal),
             ])
             ->defaultSort('created_at', 'desc')
             ->filters([
@@ -136,6 +140,7 @@ class DealResource extends Resource
                     ->label('Penanggung jawab')
                     ->options(fn (): array => Fields::members())
                     ->visible(fn (): bool => (bool) auth()->user()->currentRole()?->managesAllRecords()),
+                ...CustomFields::filters(CustomFieldEntity::Deal),
                 TrashedFilter::make()->visible(fn (): bool => auth()->user()->can('restoreAny', Deal::class)),
             ])
             ->recordActions([

@@ -41,4 +41,5 @@ SaaS CRM multi-perusahaan. Laravel 13, Filament 5, PHP 8.4. Antarmuka berbahasa 
 - Midtrans memisahkan Signature Secret Key dari Server Key sejak 28 Oktober 2026. Tanda tangan notifikasi sengaja tidak dipakai karena statusnya selalu ditanyakan ulang.
 - Isi modal Filament tidak ada di `assertSee`; di tes pakai `assertMountedActionModalSee`.
 - Impor dari file: halaman mewarisi `ImportPage`, aturannya mewarisi `Importer`. Harga dari file hanya dibaca lewat `Rupiah::fromText()`, bukan `Rupiah::parse()` (yang hanya untuk kolom form).
+- Kolom tambahan: nilainya di kolom JSON `custom` dengan kunci `CustomField::key()`. Mengisi `custom` selalu digabung dengan isi lama (`HasCustomFields`), dan `null` menghapus. Tampilan form dan tabel hanya lewat `App\Filament\Support\CustomFields`; nilai dari file lewat `CustomField::fromText()`.
 - Method Livewire yang dipanggil browser harus diberi `#[Exposed]`.

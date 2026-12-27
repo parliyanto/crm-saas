@@ -2,9 +2,11 @@
 
 namespace App\Filament\Resources\Contacts\Pages;
 
+use App\Enums\CustomFieldEntity;
 use App\Filament\Resources\Contacts\ContactResource;
 use App\Filament\Support\Fields;
 use App\Filament\Support\ImportPage;
+use App\Models\CustomField;
 use App\Support\Import\ContactImporter;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -53,7 +55,10 @@ class ImportContacts extends ImportPage
             'Email' => $entry['data']['email'],
             'Perusahaan' => $entry['data']['company'],
             'Tag' => implode(', ', $entry['data']['tags']),
-        ];
+        ] + CustomField::for(CustomFieldEntity::Contact)
+            ->filter(fn (CustomField $field): bool => array_key_exists($field->key(), $entry['data']['custom']))
+            ->mapWithKeys(fn (CustomField $field): array => [$field->label => $field->display($entry['data']['custom'][$field->key()])])
+            ->all();
     }
 
     protected function updateVerb(): string

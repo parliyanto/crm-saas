@@ -103,7 +103,7 @@ abstract class ImportPage extends Page
                 ->icon(Heroicon::OutlinedArrowDownTray)
                 ->color('gray')
                 ->visible(fn (): bool => $this->result === null)
-                ->action(fn (): StreamedResponse => $this->download("contoh-impor-{$this->noun()}.xlsx", [array_values(static::$importer::FIELDS)])),
+                ->action(fn (): StreamedResponse => $this->download("contoh-impor-{$this->noun()}.xlsx", [array_values(static::$importer::fields())])),
         ];
     }
 
@@ -139,8 +139,8 @@ abstract class ImportPage extends Page
                                 ->options(fn (): array => $this->columnOptions())
                                 ->placeholder('Tidak ada di file')
                                 ->required(in_array($field, static::$importer::REQUIRED, true)),
-                            array_keys(static::$importer::FIELDS),
-                            static::$importer::FIELDS,
+                            array_keys(static::$importer::fields()),
+                            static::$importer::fields(),
                         ),
                         ...$this->options(),
                     ])
@@ -244,7 +244,7 @@ abstract class ImportPage extends Page
     /** @return array<string, int|null> */
     private function columns(): array
     {
-        return collect(static::$importer::FIELDS)
+        return collect(static::$importer::fields())
             ->map(fn (string $label, string $field): ?int => is_numeric($this->data['columns'][$field] ?? null)
                 ? (int) $this->data['columns'][$field]
                 : null)

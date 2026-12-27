@@ -85,7 +85,7 @@ class SalesReport
 
         $deals = $this->closedDeals()
             ->whereIn('stage_id', $this->closedStageIds())
-            ->select(['id', 'stage_id', 'owner_id', 'title', 'value', 'lost_reason', 'closed_at'])
+            ->select(['id', 'stage_id', 'owner_id', 'title', 'value', 'lost_reason', 'closed_at', 'custom'])
             // Kontak yang sudah dihapus tetap punya nama dan sumber di laporan.
             ->selectSub(Contact::withTrashed()->select('name')->whereColumn('contacts.id', 'deals.contact_id'), 'contact')
             ->selectSub(Contact::withTrashed()->select('source')->whereColumn('contacts.id', 'deals.contact_id'), 'source')
@@ -105,6 +105,7 @@ class SalesReport
                 'source' => LeadSource::tryFrom((string) $deal->source)?->getLabel() ?? 'Belum diisi',
                 'value' => (int) $deal->value,
                 'lost_reason' => $deal->lost_reason,
+                'custom' => json_decode($deal->custom ?? '[]', true),
             ]);
 
         // Sales yang belum punya hasil tetap tampil, sama seperti di dashboard.

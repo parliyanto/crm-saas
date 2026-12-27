@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\LeadSource;
 use App\Models\Concerns\BelongsToWorkspace;
+use App\Models\Concerns\HasCustomFields;
 use App\Models\Concerns\HasOwner;
 use App\Support\Phone;
 use Database\Factories\ContactFactory;
@@ -18,10 +19,10 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Contact extends Model
 {
     /** @use HasFactory<ContactFactory> */
-    use BelongsToWorkspace, HasFactory, HasOwner, SoftDeletes;
+    use BelongsToWorkspace, HasCustomFields, HasFactory, HasOwner, SoftDeletes;
 
     protected $fillable = [
-        'company_id', 'owner_id', 'name', 'job_title', 'phone', 'email', 'source', 'notes',
+        'company_id', 'owner_id', 'name', 'job_title', 'phone', 'email', 'source', 'notes', 'custom',
     ];
 
     protected function casts(): array

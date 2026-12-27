@@ -2,12 +2,15 @@
 
 namespace App\Support\Import;
 
+use App\Enums\CustomFieldEntity;
 use App\Enums\LeadSource;
 use App\Models\Company;
 use App\Models\Contact;
+use App\Models\CustomField;
 use App\Models\Tag;
 use App\Models\User;
 use App\Support\Phone;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -37,6 +40,9 @@ class ContactImporter extends Importer
 
     private const PHONE_WORDS = ['telepon', 'telpon', 'telp', 'tlp', 'hp', 'handphone', 'wa', 'whatsapp', 'phone', 'mobile', 'ponsel'];
 
+    /** @var Collection<int, CustomField> kolom tambahan yang dipilih untuk diimpor */
+    private readonly Collection $customFields;
+
     /** @param array<string, int|null> $columns kolom CRM => urutan kolom di file */
     public function __construct(
         protected readonly array $columns,
@@ -44,20 +50,37 @@ class ContactImporter extends Importer
         private readonly ?int $ownerId = null,
         private readonly bool $fillEmpty = false,
         private readonly ?string $extraTag = null,
-    ) {}
+    ) {
+        $this->customFields = CustomField::for(CustomFieldEntity::Contact)
+            ->filter(fn (CustomField $field): bool => ($columns[$field->key()] ?? null) !== null);
+    }
+
+    public static function fields(): array
+    {
+        return [...self::FIELDS, ...CustomField::for(CustomFieldEntity::Contact)->mapWithKeys(fn (CustomField $field): array => [$field->key() => $field->label])];
+    }
 
     public static function guessColumns(array $headers): array
     {
         $guess = parent::guessColumns($headers);
 
+        // Kolom tambahan dicocokkan dari namanya, dan tidak merebut kolom yang sudah terpakai.
+        $custom = [];
+
+        foreach (array_diff_key(self::fields(), self::FIELDS) as $key => $label) {
+            $label = self::normalize([$label])[0];
+            $index = $label === '' ? false : array_search($label, self::normalize($headers), true);
+            $custom[$key] = $index === false || in_array($index, [...$guess, ...$custom], true) ? null : $index;
+        }
+
         foreach (self::normalize($headers) as $index => $header) {
-            if (array_intersect(explode(' ', $header), self::PHONE_WORDS)) {
+            if (! in_array($index, $custom, true) && array_intersect(explode(' ', $header), self::PHONE_WORDS)) {
                 $guess['phone'] = $index;
                 break;
             }
         }
 
-        return $guess;
+        return [...$guess, ...$custom];
     }
 
     /**
@@ -133,9 +156,9 @@ class ContactImporter extends Importer
                         $attributes,
                         fn (mixed $value, string $key): bool => $value !== null && blank($contact->getAttribute($key)),
                         ARRAY_FILTER_USE_BOTH,
-                    ));
+                    ) + ['custom' => array_diff_key($data['custom'], $contact->custom)]);
                 } else {
-                    $contact = Contact::create([...$attributes, 'owner_id' => $this->ownerId ?? $this->user->getKey()]);
+                    $contact = Contact::create([...$attributes, 'custom' => $data['custom'], 'owner_id' => $this->ownerId ?? $this->user->getKey()]);
                 }
 
                 $tagIds = [];
@@ -153,7 +176,7 @@ class ContactImporter extends Importer
 
     /**
      * @param  list<string>  $cells
-     * @return array{name: ?string, phone: ?string, email: ?string, company: ?string, job_title: ?string, source: ?LeadSource, tags: list<string>, notes: ?string, raw_phone: ?string}
+     * @return array{name: ?string, phone: ?string, email: ?string, company: ?string, job_title: ?string, source: ?LeadSource, tags: list<string>, notes: ?string, raw_phone: ?string, raw_custom: array<string, ?string>, custom: array<string, mixed>}
      */
     private function map(array $cells): array
     {
@@ -185,6 +208,10 @@ class ContactImporter extends Importer
             'tags' => $tags,
             'notes' => $notes,
             'raw_phone' => $value('phone'),
+            'raw_custom' => $custom = $this->customFields
+                ->mapWithKeys(fn (CustomField $field): array => [$field->key() => $value($field->key())])->all(),
+            'custom' => $this->customFields
+                ->mapWithKeys(fn (CustomField $field): array => [$field->key() => $field->fromText($custom[$field->key()] ?? '')])->all(),
         ];
     }
 
@@ -224,6 +251,14 @@ class ContactImporter extends Importer
 
             if ($digits < 6 || $digits > 15 || preg_match('/[a-z]/i', $data['raw_phone'])) {
                 return "Nomor telepon tidak valid ({$data['raw_phone']})";
+            }
+        }
+
+        foreach ($this->customFields as $field) {
+            $text = $data['raw_custom'][$field->key()];
+
+            if ($text !== null && $data['custom'][$field->key()] === null) {
+                return "{$field->label} tidak dikenali (".Str::limit($text, 40).')';
             }
         }
 

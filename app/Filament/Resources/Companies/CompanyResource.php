@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\Companies;
 
+use App\Enums\CustomFieldEntity;
+use App\Filament\Support\CustomFields;
 use App\Filament\Support\Fields;
 use App\Models\Company;
 use BackedEnum;
@@ -51,6 +53,7 @@ class CompanyResource extends Resource
                 Textarea::make('address')->label('Alamat')->rows(2)->maxLength(1000)->columnSpanFull(),
                 Textarea::make('notes')->label('Catatan')->rows(4)->maxLength(5000)->columnSpanFull(),
             ]),
+            CustomFields::section(CustomFieldEntity::Company),
         ]);
     }
 
@@ -63,9 +66,11 @@ class CompanyResource extends Resource
                 TextColumn::make('city')->label('Kota')->searchable()->sortable()->placeholder('–'),
                 Fields::phoneColumn(),
                 TextColumn::make('contacts_count')->label('Kontak')->sortable(),
+                ...CustomFields::columns(CustomFieldEntity::Company),
             ])
             ->defaultSort('name')
             ->filters([
+                ...CustomFields::filters(CustomFieldEntity::Company),
                 TrashedFilter::make()->visible(fn (): bool => auth()->user()->can('restoreAny', Company::class)),
             ])
             ->recordActions([

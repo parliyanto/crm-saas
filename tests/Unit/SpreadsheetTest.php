@@ -2,7 +2,6 @@
 
 namespace Tests\Unit;
 
-use App\Support\Import\ContactImporter;
 use App\Support\Import\Spreadsheet;
 use App\Support\Import\UnreadableSpreadsheet;
 use DateTimeImmutable;
@@ -116,13 +115,5 @@ class SpreadsheetTest extends TestCase
                 $this->assertNotEmpty($exception->getMessage());
             }
         }
-    }
-
-    public function test_guesses_columns_from_common_headers(): void
-    {
-        $this->assertSame(
-            ['name' => 1, 'phone' => 3, 'email' => 4, 'company' => 2, 'job_title' => null, 'source' => 5, 'tags' => null, 'notes' => 6],
-            ContactImporter::guessColumns(['No', 'Nama Pelanggan', 'Nama Perusahaan', 'No. HP/WA', 'E-mail', 'SUMBER', 'Keterangan']),
-        );
     }
 }

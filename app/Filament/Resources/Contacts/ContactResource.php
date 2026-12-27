@@ -2,8 +2,10 @@
 
 namespace App\Filament\Resources\Contacts;
 
+use App\Enums\CustomFieldEntity;
 use App\Enums\LeadSource;
 use App\Filament\Resources\Activities\RelationManagers\ActivitiesRelationManager;
+use App\Filament\Support\CustomFields;
 use App\Filament\Support\Fields;
 use App\Models\Contact;
 use BackedEnum;
@@ -70,6 +72,7 @@ class ContactResource extends Resource
                     ]),
                 Textarea::make('notes')->label('Catatan')->rows(4)->maxLength(5000)->columnSpanFull(),
             ]),
+            CustomFields::section(CustomFieldEntity::Contact),
         ]);
     }
 
@@ -89,6 +92,7 @@ class ContactResource extends Resource
                 TextColumn::make('source')->label('Sumber')->toggleable(isToggledHiddenByDefault: true)->placeholder('–'),
                 TextColumn::make('owner.name')->label('Penanggung jawab')->toggleable()->placeholder('–'),
                 TextColumn::make('created_at')->label('Dibuat')->date('j M Y')->sortable()->toggleable(isToggledHiddenByDefault: true),
+                ...CustomFields::columns(CustomFieldEntity::Contact),
             ])
             ->defaultSort('created_at', 'desc')
             ->filters([
@@ -98,6 +102,7 @@ class ContactResource extends Resource
                     ->visible(fn (): bool => (bool) auth()->user()->currentRole()?->managesAllRecords()),
                 SelectFilter::make('tags')->label('Tag')->relationship('tags', 'name')->multiple()->preload(),
                 SelectFilter::make('source')->label('Sumber')->options(LeadSource::class),
+                ...CustomFields::filters(CustomFieldEntity::Contact),
                 TrashedFilter::make()->visible(fn (): bool => auth()->user()->can('restoreAny', Contact::class)),
             ])
             ->recordActions([

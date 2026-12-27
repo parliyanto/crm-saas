@@ -2,6 +2,9 @@
 
 namespace App\Support;
 
+use App\Enums\CustomFieldEntity;
+use App\Enums\CustomFieldType;
+use App\Models\CustomField;
 use Carbon\CarbonImmutable;
 use OpenSpout\Common\Entity\Cell;
 use OpenSpout\Common\Entity\Cell\DateTimeCell;
@@ -112,14 +115,22 @@ class SalesWorkbook
             $sheet->setColumnWidth($width, $index + 1);
         }
 
-        $this->header(['Tanggal', 'Hasil', 'Deal', 'Kontak', 'Perusahaan', 'Penanggung jawab', 'Sumber', 'Tahap'], ['Nilai'], ['Alasan gagal']);
-        $dateStyle = (new Style)->setFormat(self::DATE)->setCellAlignment(CellAlignment::LEFT);
+        $fields = CustomField::for(CustomFieldEntity::Deal);
+
+        foreach ($fields->keys() as $index) {
+            $sheet->setColumnWidth(22, $index + 11);
+        }
+
+        $this->header(
+            ['Tanggal', 'Hasil', 'Deal', 'Kontak', 'Perusahaan', 'Penanggung jawab', 'Sumber', 'Tahap'], ['Nilai'], ['Alasan gagal'],
+            ...$fields->map(fn (CustomField $field): Cell => $this->text($field->label, right: $field->type->isNumeric())),
+        );
         $count = 0;
 
         foreach ($deals as $deal) {
             $count++;
             $this->writer->addRow(new Row([
-                new DateTimeCell($deal['closed_at']->startOfDay(), $dateStyle),
+                $this->date($deal['closed_at']->startOfDay()),
                 $this->text($deal['won'] ? 'Menang' : 'Gagal'),
                 $this->text($deal['title']),
                 $this->text($deal['contact']),
@@ -129,10 +140,11 @@ class SalesWorkbook
                 $this->text($deal['stage']),
                 $this->number($deal['value'], self::MONEY),
                 $this->text($deal['won'] ? null : $deal['lost_reason']),
+                ...$fields->map(fn (CustomField $field): Cell => $this->custom($field, $deal['custom'][$field->key()] ?? null)),
             ]));
         }
 
-        $sheet->setAutoFilter(new AutoFilter(0, 1, 9, $count + 1));
+        $sheet->setAutoFilter(new AutoFilter(0, 1, 9 + $fields->count(), $count + 1));
     }
 
     private function row(string $text): void
@@ -145,12 +157,13 @@ class SalesWorkbook
      * @param  list<string>  $numbers  judul kolom angka, rata kanan seperti isinya
      * @param  list<string>  $after
      */
-    private function header(array $left, array $numbers, array $after = []): void
+    private function header(array $left, array $numbers, array $after = [], Cell ...$more): void
     {
         $this->writer->addRow(new Row([
             ...array_map($this->text(...), $left),
             ...array_map(fn (string $text): Cell => $this->text($text, right: true), $numbers),
             ...array_map($this->text(...), $after),
+            ...$more,
         ], (new Style)->setFontBold()->setBackgroundColor('E5E7EB')));
     }
 
@@ -158,6 +171,22 @@ class SalesWorkbook
     private function text(?string $value, bool $right = false): Cell
     {
         return new StringCell((string) $value, $right ? (new Style)->setCellAlignment(CellAlignment::RIGHT) : null);
+    }
+
+    private function date(CarbonImmutable $date): Cell
+    {
+        return new DateTimeCell($date, (new Style)->setFormat(self::DATE)->setCellAlignment(CellAlignment::LEFT));
+    }
+
+    private function custom(CustomField $field, mixed $value): Cell
+    {
+        return match (true) {
+            $value === null => $this->text(null),
+            $field->type === CustomFieldType::Money => $this->number($value, self::MONEY),
+            $field->type === CustomFieldType::Number => $this->number($value, 'General'),
+            $field->type === CustomFieldType::Date => $this->date(CarbonImmutable::parse($value)),
+            default => $this->text($field->display($value)),
+        };
     }
 
     private function number(int|float $value, string $format): Cell

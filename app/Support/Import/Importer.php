@@ -32,6 +32,12 @@ abstract class Importer
     /** @param list<array<string, mixed>> $entries hasil analyze() */
     abstract public function run(array $entries): void;
 
+    /** @return array<string, string> kolom CRM => labelnya, termasuk kolom buatan perusahaan */
+    public static function fields(): array
+    {
+        return static::FIELDS;
+    }
+
     /**
      * @param  list<string>  $headers
      * @return array<string, int|null>
@@ -39,7 +45,7 @@ abstract class Importer
     public static function guessColumns(array $headers): array
     {
         $headers = self::normalize($headers);
-        $guess = array_fill_keys(array_keys(static::FIELDS), null);
+        $guess = array_fill_keys(array_keys(static::fields()), null);
 
         foreach (static::ALIASES as $field => $aliases) {
             foreach ($aliases as $alias) {

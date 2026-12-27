@@ -83,6 +83,7 @@ Tombol "Unduh laporan" di dashboard, khusus manajer dan admin. Rentang tanggalny
 
 - Sheet **Ringkasan**: total, per bulan, per penanggung jawab, dan per sumber prospek. Sheet **Daftar deal**: semua deal yang selesai, siap disaring.
 - Hitungannya sama dengan dashboard. Sumber prospek diambil dari kontaknya.
+- Kolom tambahan deal ikut di sheet Daftar deal.
 
 ## Peran
 
@@ -90,7 +91,7 @@ Tombol "Unduh laporan" di dashboard, khusus manajer dan admin. Rentang tanggalny
 |---|---|---|---|
 | Kontak, deal, penawaran, dan follow-up | miliknya | semua | semua |
 | Menghapus data | – | ya | ya |
-| Mengubah dan mengimpor katalog produk, tahap pipeline, dan balasan cepat | – | ya | ya |
+| Mengubah dan mengimpor katalog produk, tahap pipeline, kolom tambahan, dan balasan cepat | – | ya | ya |
 | Tim, undangan, profil perusahaan | – | – | ya |
 
 ## Follow-up
@@ -125,6 +126,16 @@ Buat dari halaman deal lewat tombol "Buat penawaran". Alurnya: draf, terkirim, l
 - Setelah dikirim, isinya terkunci. "Revisi" mengembalikannya ke draf dan mematikan tautan pelanggan.
 - Kop, PPN, dan syarat awal diatur admin di Profil perusahaan (menu nama perusahaan di kiri atas).
 - Tautan pelanggan memakai `APP_URL`. Selama isinya `localhost`, tautan hanya bisa dibuka di laptop ini.
+
+## Kolom tambahan
+
+Pengaturan > Kolom tambahan, khusus manajer dan admin. Menambah isian sendiri di kontak, perusahaan, atau deal: teks, angka, rupiah, tanggal, pilihan, atau ya/tidak. Paling banyak 30 untuk tiap jenis data.
+
+- Muncul di form pada bagian "Info tambahan". Di tabel tersembunyi dulu; nyalakan lewat tombol kolom. Pilihan dan ya/tidak bisa dipakai untuk menyaring.
+- Jenis isian tidak bisa diganti setelah dibuat. Nama kolom dan nama pilihan bisa diganti kapan saja.
+- "Tampilkan" yang dimatikan hanya menyembunyikan. Menghapus kolom ikut menghapus isinya di semua data.
+- "Wajib diisi" berlaku di form. Impor, chat WhatsApp, dan tombol buat cepat tetap bisa membuat data tanpa isian itu.
+- Kolom tambahan kontak bisa diisi dari impor Excel. Tanggal dibaca dengan hari di depan (31/12/2026).
 
 ## Impor kontak dan produk
 

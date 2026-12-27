@@ -187,6 +187,14 @@ class ContactImportTest extends TestCase
         $this->assertStringContainsString('format angka Excel', $entries[0]['reason']);
     }
 
+    public function test_guesses_columns_from_common_headers(): void
+    {
+        $this->assertSame(
+            ['name' => 1, 'phone' => 3, 'email' => 4, 'company' => 2, 'job_title' => null, 'source' => 5, 'tags' => null, 'notes' => 6],
+            ContactImporter::guessColumns(['No', 'Nama Pelanggan', 'Nama Perusahaan', 'No. HP/WA', 'E-mail', 'SUMBER', 'Keterangan']),
+        );
+    }
+
     public function test_largest_allowed_file_is_fast_enough(): void
     {
         $rows = [['Nama', 'HP', 'Perusahaan', 'Tag']];
