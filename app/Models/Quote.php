@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\ActivityType;
+use App\Enums\ApprovalStatus;
 use App\Enums\AutomationTrigger;
 use App\Enums\QuoteStatus;
 use App\Enums\StageType;
@@ -11,6 +12,7 @@ use App\Models\Concerns\HasOwner;
 use App\Support\AutomationRunner;
 use App\Support\LocalTime;
 use App\Support\Phone;
+use App\Support\QuoteApprovalNotifier;
 use App\Support\QuoteTotals;
 use App\Support\Rupiah;
 use Database\Factories\QuoteFactory;
@@ -55,6 +57,7 @@ class Quote extends Model
             'total' => 'integer',
             'sent_at' => 'datetime',
             'responded_at' => 'datetime',
+            'approval_requested_at' => 'datetime',
         ];
     }
 
@@ -94,6 +97,12 @@ class Quote extends Model
         return $this->hasMany(Activity::class);
     }
 
+    /** Riwayat persetujuan diskon, terbaru lebih dulu. */
+    public function approvals(): HasMany
+    {
+        return $this->hasMany(QuoteApproval::class)->with(['requester', 'decider'])->latest('id');
+    }
+
     // Penawaran lama tetap harus terbaca walau kontak atau deal-nya sudah dihapus.
     public function deal(): BelongsTo
     {
@@ -129,6 +138,102 @@ class Quote extends Model
             && $this->valid_until->toDateString() < today(config('crm.timezone'))->toDateString();
     }
 
+    public function discountPercent(): float
+    {
+        return QuoteTotals::discountPercent($this->subtotal, $this->discount);
+    }
+
+    public function isAwaitingApproval(): bool
+    {
+        return $this->approval_requested_at !== null;
+    }
+
+    /** Diskon di atas batas perusahaan hanya boleh dikirim manajer dan admin, atau setelah mereka setujui. */
+    public function needsApproval(?User $user): bool
+    {
+        $limit = $this->workspace->discount_limit;
+
+        return $limit !== null
+            && $this->discountPercent() > (float) $limit
+            && ! $user?->roleIn($this->workspace_id)?->managesAllRecords()
+            && ! $this->approvals()->where('status', ApprovalStatus::Approved)->get()
+                ->contains(fn (QuoteApproval $approval): bool => $approval->covers($this));
+    }
+
+    public function canBeSentBy(?User $user): bool
+    {
+        return $this->status === QuoteStatus::Draft && ! $this->isAwaitingApproval() && ! $this->needsApproval($user);
+    }
+
+    /** Isi penawaran terkunci sampai ada keputusan, supaya yang disetujui sama dengan yang dilihat manajer. */
+    public function requestApproval(User $user, string $reason): void
+    {
+        $this->locked(function () use ($user, $reason): void {
+            if ($this->status !== QuoteStatus::Draft || $this->isAwaitingApproval() || ! $this->needsApproval($user)) {
+                throw new DomainException('Diskon penawaran ini tidak perlu dimintakan persetujuan.');
+            }
+
+            $approval = $this->approvals()->create([
+                'requested_by' => $user->getKey(),
+                'reason' => $reason,
+                'subtotal' => $this->subtotal,
+                'discount' => $this->discount,
+            ]);
+            $this->forceFill(['approval_requested_at' => now()])->save();
+            QuoteApprovalNotifier::requested($approval);
+        });
+    }
+
+    public function decideApproval(User $user, bool $approve, ?string $note = null): void
+    {
+        if (! $user->roleIn($this->workspace_id)?->managesAllRecords()) {
+            throw new DomainException('Hanya manajer dan admin yang bisa memutuskan diskon.');
+        }
+
+        QuoteApprovalNotifier::decided($this->closeApproval($approve ? ApprovalStatus::Approved : ApprovalStatus::Rejected, $user, $note));
+    }
+
+    public function cancelApproval(User $user): void
+    {
+        $this->closeApproval(ApprovalStatus::Cancelled, $user);
+    }
+
+    private function closeApproval(ApprovalStatus $status, User $user, ?string $note = null): QuoteApproval
+    {
+        return $this->locked(function () use ($status, $user, $note): QuoteApproval {
+            $approval = $this->approvals()->where('status', ApprovalStatus::Pending)->first();
+
+            if (! $approval) {
+                throw new DomainException('Permintaan ini sudah diputuskan atau dibatalkan.');
+            }
+
+            $approval->forceFill(['status' => $status, 'decided_by' => $user->getKey(), 'note' => $note, 'decided_at' => now()])->save();
+            $this->forceFill(['approval_requested_at' => null])->save();
+
+            return $approval;
+        });
+    }
+
+    /**
+     * Menjalankan perubahan dengan isi terbaru dari database, satu per satu untuk penawaran yang sama.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $callback
+     * @return T
+     */
+    private function locked(callable $callback): mixed
+    {
+        return DB::transaction(function () use ($callback): mixed {
+            self::withTrashed()->whereKey($this->getKey())->lockForUpdate()->first();
+            $this->refresh();
+            $result = $callback();
+            $this->unsetRelation('approvals');
+
+            return $result;
+        });
+    }
+
     /** @param bool $followUp jadwalkan follow-up untuk menanyakan keputusan pelanggan */
     public function markSent(bool $followUp = false): void
     {
@@ -136,7 +241,11 @@ class Quote extends Model
             return;
         }
 
-        DB::transaction(function () use ($followUp): void {
+        $this->locked(function () use ($followUp): void {
+            if ($this->status === QuoteStatus::Draft && ! $this->canBeSentBy(auth()->user())) {
+                throw new DomainException('Diskon penawaran ini belum disetujui manajer.');
+            }
+
             $this->transitionTo(QuoteStatus::Sent, ['sent_at' => now()]);
 
             if ($followUp) {

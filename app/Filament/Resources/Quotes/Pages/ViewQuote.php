@@ -8,10 +8,12 @@ use App\Models\Chat;
 use App\Models\Quote;
 use App\Models\WhatsAppConnection;
 use App\Support\QuoteDocument;
+use App\Support\QuoteTotals;
 use App\Support\WhatsApp\Attachment;
 use App\Support\WhatsApp\GraphError;
 use App\Support\WhatsApp\Messenger;
 use Closure;
+use DomainException;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
@@ -40,16 +42,79 @@ class ViewQuote extends ViewRecord
     {
         $quote = $this->getRecord();
 
-        return 'Status: '.($quote->isExpired() ? 'Kedaluwarsa' : $quote->status->getLabel());
+        return 'Status: '.match (true) {
+            $quote->isExpired() => 'Kedaluwarsa',
+            $quote->isAwaitingApproval() => 'Draf, menunggu persetujuan diskon',
+            default => $quote->status->getLabel(),
+        };
     }
 
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('requestApproval')
+                ->label('Minta persetujuan diskon')
+                ->icon(Heroicon::OutlinedReceiptPercent)
+                ->visible(fn (): bool => $this->is(QuoteStatus::Draft) && ! $this->getRecord()->isAwaitingApproval() && $this->getRecord()->needsApproval(auth()->user()))
+                ->modalDescription(fn (): string => "Diskon {$this->discount()}. Semua manajer dan admin mendapat pemberitahuan. Isi penawaran terkunci sampai ada keputusan.")
+                ->modalSubmitActionLabel('Kirim permintaan')
+                ->schema([
+                    Textarea::make('reason')
+                        ->label('Alasan')
+                        ->placeholder('Contoh: Pelanggan lama, pesan 50 unit sekaligus')
+                        ->rows(3)
+                        ->required()
+                        ->maxLength(500),
+                ])
+                ->action(fn (array $data) => $this->change(
+                    'Permintaan terkirim ke manajer',
+                    fn (Quote $quote) => $quote->requestApproval(auth()->user(), $data['reason']),
+                )),
+            Action::make('approveDiscount')
+                ->label('Setujui diskon')
+                ->icon(Heroicon::OutlinedCheck)
+                ->color('success')
+                ->visible(fn (): bool => $this->canDecide())
+                ->modalHeading(fn (): string => "Setujui diskon {$this->discount()}?")
+                ->modalDescription('Penawaran lalu bisa dikirim. Kalau diskonnya dinaikkan lagi, harus disetujui ulang.')
+                ->modalSubmitActionLabel('Setujui')
+                ->schema([Textarea::make('note')->label('Catatan')->rows(2)->maxLength(500)])
+                ->action(fn (array $data) => $this->change(
+                    'Diskon disetujui',
+                    fn (Quote $quote) => $quote->decideApproval(auth()->user(), true, $data['note'] ?? null),
+                )),
+            Action::make('rejectDiscount')
+                ->label('Tolak diskon')
+                ->icon(Heroicon::OutlinedXMark)
+                ->color('danger')
+                ->visible(fn (): bool => $this->canDecide())
+                ->modalHeading(fn (): string => "Tolak diskon {$this->discount()}?")
+                ->modalDescription('Penawaran bisa diubah lagi oleh sales.')
+                ->modalSubmitActionLabel('Tolak')
+                ->schema([
+                    Textarea::make('note')
+                        ->label('Alasan')
+                        ->placeholder('Contoh: Maksimal 15% untuk jumlah segini')
+                        ->rows(2)
+                        ->required()
+                        ->maxLength(500),
+                ])
+                ->action(fn (array $data) => $this->change(
+                    'Diskon ditolak',
+                    fn (Quote $quote) => $quote->decideApproval(auth()->user(), false, $data['note']),
+                )),
+            Action::make('cancelApproval')
+                ->label('Batalkan permintaan')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
+                ->visible(fn (): bool => $this->is(QuoteStatus::Draft) && $this->getRecord()->isAwaitingApproval() && ! QuoteResource::isManager())
+                ->requiresConfirmation()
+                ->modalDescription('Penawaran bisa diubah lagi. Permintaan baru bisa dikirim setelahnya.')
+                ->action(fn () => $this->change('Permintaan dibatalkan', fn (Quote $quote) => $quote->cancelApproval(auth()->user()))),
             Action::make('whatsapp')
                 ->label(fn (): string => $this->is(QuoteStatus::Draft) ? 'Kirim lewat WhatsApp' : 'Kirim ulang')
                 ->icon(Heroicon::OutlinedPaperAirplane)
-                ->visible(fn (): bool => $this->is(QuoteStatus::Draft, QuoteStatus::Sent))
+                ->visible(fn (): bool => $this->is(QuoteStatus::Sent) || $this->canSend())
                 ->disabled(fn (): bool => ! $this->openChat() && $this->getRecord()->whatsappUrl('') === null)
                 ->tooltip(fn (): ?string => ! $this->openChat() && $this->getRecord()->whatsappUrl('') === null
                     ? 'Kontak ini belum punya nomor WhatsApp'
@@ -122,7 +187,7 @@ class ViewQuote extends ViewRecord
                 Action::make('markSent')
                     ->label('Tandai sudah terkirim')
                     ->icon(Heroicon::OutlinedCheck)
-                    ->visible(fn (): bool => $this->is(QuoteStatus::Draft))
+                    ->visible(fn (): bool => $this->canSend())
                     ->requiresConfirmation()
                     ->modalDescription('Untuk penawaran yang dikirim dengan cara lain, misalnya email. Isinya akan terkunci.')
                     ->schema([$this->followUpToggle()])
@@ -196,6 +261,21 @@ class ViewQuote extends ViewRecord
         return ! $this->getRecord()->trashed() && in_array($this->getRecord()->status, $statuses, true);
     }
 
+    private function canSend(): bool
+    {
+        return $this->is(QuoteStatus::Draft) && $this->getRecord()->canBeSentBy(auth()->user());
+    }
+
+    private function canDecide(): bool
+    {
+        return $this->is(QuoteStatus::Draft) && $this->getRecord()->isAwaitingApproval() && QuoteResource::isManager();
+    }
+
+    private function discount(): string
+    {
+        return QuoteTotals::discountText($this->getRecord()->subtotal, $this->getRecord()->discount);
+    }
+
     private function canCloseDeal(): bool
     {
         $deal = $this->getRecord()->deal;
@@ -206,7 +286,16 @@ class ViewQuote extends ViewRecord
     /** @param Closure(Quote): mixed $callback */
     private function change(string $message, Closure $callback): void
     {
-        $callback($this->getRecord());
+        try {
+            $callback($this->getRecord());
+        } catch (DomainException $error) {
+            // Misalnya sudah lebih dulu diputuskan rekan lain di layar yang berbeda.
+            $this->getRecord()->refresh();
+            Notification::make()->warning()->title($error->getMessage())->send();
+
+            return;
+        }
+
         Notification::make()->success()->title($message)->send();
     }
 }

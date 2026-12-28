@@ -53,6 +53,8 @@ class Fields
             ->prefix('Rp')
             ->mask(RawJs::make("\$money(\$input, ',', '.', 0)"))
             ->stripCharacters('.')
+            // Angka 0 bawaan ikut terganti saat orang langsung mengetik, supaya tidak menjadi "03.000".
+            ->extraInputAttributes(['x-on:focus' => "if (\$el.value === '0') setTimeout(() => \$el.select())"])
             ->numeric()
             ->integer()
             ->minValue(0)

@@ -30,4 +30,21 @@ final readonly class QuoteTotals
 
         return new self($subtotal, $discount, $tax, $taxable + $tax);
     }
+
+    /** Dibulatkan ke atas ke perseratus persen, supaya 10,001% tetap dihitung melewati batas 10%. */
+    public static function discountPercent(int $subtotal, int $discount): float
+    {
+        return $subtotal > 0 ? intdiv(min($discount, $subtotal) * 10_000 + $subtotal - 1, $subtotal) / 100 : 0.0;
+    }
+
+    /** Contoh: "12,5% (Rp 1.250.000)". */
+    public static function discountText(int $subtotal, int $discount): string
+    {
+        return self::percentText(self::discountPercent($subtotal, $discount)).' ('.Rupiah::format(min($discount, $subtotal)).')';
+    }
+
+    public static function percentText(int|float|string $percent): string
+    {
+        return rtrim(rtrim(number_format((float) $percent, 2, ',', '.'), '0'), ',').'%';
+    }
 }

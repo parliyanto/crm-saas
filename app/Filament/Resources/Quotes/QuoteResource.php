@@ -2,17 +2,21 @@
 
 namespace App\Filament\Resources\Quotes;
 
+use App\Enums\ApprovalStatus;
 use App\Enums\QuoteStatus;
 use App\Filament\Support\Fields;
 use App\Models\Contact;
 use App\Models\Deal;
 use App\Models\Product;
 use App\Models\Quote;
+use App\Models\QuoteApproval;
+use App\Models\User;
 use App\Support\CurrentWorkspace;
 use App\Support\QuoteDocument;
 use App\Support\QuoteTotals;
 use App\Support\Rupiah;
 use BackedEnum;
+use Carbon\CarbonInterface;
 use Filament\Actions\EditAction;
 use Filament\Actions\RestoreAction;
 use Filament\Actions\ViewAction;
@@ -22,6 +26,8 @@ use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Infolists\Components\RepeatableEntry;
+use Filament\Infolists\Components\RepeatableEntry\TableColumn as EntryColumn;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
@@ -31,6 +37,7 @@ use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
@@ -181,6 +188,16 @@ class QuoteResource extends Resource
                 Fields::rupiah('discount')
                     ->label('Diskon')
                     ->live(onBlur: true)
+                    ->hint(function (Get $get): ?string {
+                        $totals = self::totals($get);
+
+                        return $totals->discount > 0 ? QuoteTotals::percentText(QuoteTotals::discountPercent($totals->subtotal, $totals->discount)) : null;
+                    })
+                    ->helperText(function (): ?string {
+                        $limit = app(CurrentWorkspace::class)->get()?->discount_limit;
+
+                        return $limit === null || self::isManager() ? null : 'Di atas '.QuoteTotals::percentText($limit).' perlu disetujui manajer sebelum dikirim.';
+                    })
                     ->rule(fn (Get $get) => function (string $attribute, mixed $value, callable $fail) use ($get): void {
                         if (Rupiah::parse($value) > self::totals($get)->subtotal) {
                             $fail('Diskon tidak boleh melebihi subtotal.');
@@ -215,6 +232,40 @@ class QuoteResource extends Resource
     public static function infolist(Schema $schema): Schema
     {
         return $schema->components([
+            Section::make('Persetujuan diskon')
+                ->columnSpanFull()
+                ->visible(fn (Quote $record): bool => self::approvalText($record) !== null || $record->approvals->isNotEmpty())
+                ->components([
+                    TextEntry::make('approval_text')
+                        ->hiddenLabel()
+                        ->state(fn (Quote $record): ?string => self::approvalText($record))
+                        ->visible(fn (Quote $record): bool => self::approvalText($record) !== null),
+                    RepeatableEntry::make('approvals')
+                        ->hiddenLabel()
+                        ->visible(fn (Quote $record): bool => $record->approvals->isNotEmpty())
+                        ->table([
+                            EntryColumn::make('Diminta'),
+                            EntryColumn::make('Diskon'),
+                            EntryColumn::make('Alasan'),
+                            EntryColumn::make('Status'),
+                            EntryColumn::make('Keputusan'),
+                        ])
+                        ->schema([
+                            TextEntry::make('created_at')
+                                ->label('Diminta')
+                                ->state(fn (QuoteApproval $record): string => self::signature($record->requester, $record->created_at)),
+                            TextEntry::make('discount')->label('Diskon')->state(fn (QuoteApproval $record): string => $record->amount()),
+                            TextEntry::make('reason')->label('Alasan'),
+                            TextEntry::make('status')->label('Status')->badge(),
+                            TextEntry::make('note')
+                                ->label('Keputusan')
+                                ->state(fn (QuoteApproval $record): ?string => $record->decided_at === null ? null : collect([
+                                    self::signature($record->decider, $record->decided_at),
+                                    $record->note,
+                                ])->filter()->join(': '))
+                                ->placeholder('–'),
+                        ]),
+                ]),
             Section::make()->columnSpanFull()->components([
                 View::make('quotes.frame')->viewData(fn (Quote $record): array => [
                     'document' => QuoteDocument::html($record),
@@ -245,6 +296,10 @@ class QuoteResource extends Resource
             ->defaultSort('id', 'desc')
             ->filters([
                 SelectFilter::make('status')->label('Status')->options(QuoteStatus::class),
+                Filter::make('awaiting_approval')
+                    ->label('Diskon menunggu persetujuan')
+                    ->toggle()
+                    ->query(fn (Builder $query): Builder => $query->whereNotNull('approval_requested_at')),
                 SelectFilter::make('owner_id')
                     ->label('Penanggung jawab')
                     ->options(fn (): array => Fields::members())
@@ -265,8 +320,53 @@ class QuoteResource extends Resource
         return TextColumn::make('status')
             ->label('Status')
             ->badge()
-            ->formatStateUsing(fn (Quote $record): string => $record->isExpired() ? 'Kedaluwarsa' : $record->status->getLabel())
-            ->color(fn (Quote $record): string => $record->isExpired() ? 'warning' : $record->status->getColor());
+            ->formatStateUsing(fn (Quote $record): string => match (true) {
+                $record->isExpired() => 'Kedaluwarsa',
+                $record->isAwaitingApproval() => 'Menunggu persetujuan',
+                default => $record->status->getLabel(),
+            })
+            ->color(fn (Quote $record): string => $record->isExpired() || $record->isAwaitingApproval() ? 'warning' : $record->status->getColor());
+    }
+
+    /** Diskon yang menunggu keputusan pengguna ini. Sales tidak memutuskan, jadi tidak diberi angka. */
+    public static function getNavigationBadge(): ?string
+    {
+        $count = self::isManager() ? Quote::whereNotNull('approval_requested_at')->count() : 0;
+
+        return $count > 0 ? (string) $count : null;
+    }
+
+    public static function getNavigationBadgeColor(): string
+    {
+        return 'warning';
+    }
+
+    public static function getNavigationBadgeTooltip(): string
+    {
+        return 'Diskon yang menunggu persetujuan Anda';
+    }
+
+    public static function isManager(): bool
+    {
+        return (bool) auth()->user()?->currentRole()?->managesAllRecords();
+    }
+
+    /** Apa yang harus dilakukan pembuka halaman ini, atau null kalau diskonnya tidak bermasalah. */
+    private static function approvalText(Quote $quote): ?string
+    {
+        if ($quote->status !== QuoteStatus::Draft) {
+            return null;
+        }
+
+        $discount = QuoteTotals::discountText($quote->subtotal, $quote->discount);
+
+        return match (true) {
+            $quote->isAwaitingApproval() && self::isManager() => "Diskon {$discount} menunggu keputusan Anda. Isi penawaran terkunci sampai diputuskan.",
+            $quote->isAwaitingApproval() => "Diskon {$discount} menunggu persetujuan manajer. Isi penawaran terkunci sampai diputuskan. Untuk mengubahnya, batalkan dulu permintaannya.",
+            $quote->needsApproval(auth()->user()) => "Diskon {$discount} melewati batas ".QuoteTotals::percentText($quote->workspace->discount_limit).'. Minta persetujuan sebelum mengirim, atau turunkan diskonnya.',
+            $quote->approvals->first()?->status === ApprovalStatus::Approved && $quote->approvals->first()->covers($quote) => 'Diskon sudah disetujui dan penawaran bisa dikirim. Kalau diskonnya dinaikkan, perlu persetujuan lagi.',
+            default => null,
+        };
     }
 
     public static function getEloquentQuery(): Builder
@@ -289,6 +389,11 @@ class QuoteResource extends Resource
             'view' => Pages\ViewQuote::route('/{record}'),
             'edit' => Pages\EditQuote::route('/{record}/edit'),
         ];
+    }
+
+    private static function signature(?User $user, CarbonInterface $time): string
+    {
+        return ($user->name ?? 'Mantan anggota').', '.$time->copy()->timezone(config('crm.timezone'))->translatedFormat('j M Y H.i');
     }
 
     /** Deal asal saat halaman dibuka dari tombol "Buat penawaran". */

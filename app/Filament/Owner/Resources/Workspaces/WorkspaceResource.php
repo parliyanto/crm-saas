@@ -192,10 +192,10 @@ class WorkspaceResource extends Resource
                         TableColumn::make('Terakhir aktif'),
                     ])
                     ->schema([
-                        TextEntry::make('name'),
-                        TextEntry::make('email'),
-                        TextEntry::make('role'),
-                        TextEntry::make('last_active_at')->since()->placeholder('–'),
+                        TextEntry::make('name')->label('Nama'),
+                        TextEntry::make('email')->label('Email'),
+                        TextEntry::make('role')->label('Peran'),
+                        TextEntry::make('last_active_at')->label('Terakhir aktif')->since()->placeholder('–'),
                     ]),
             ]);
     }

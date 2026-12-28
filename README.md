@@ -117,7 +117,8 @@ Halaman Target. Sales melihat miliknya sendiri; manajer dan admin melihat semua 
 | Tiket | yang ditangani dan dari kontaknya | semua | semua |
 | Membuat laporan | dari data miliknya | ya, dan bisa membagikannya | ya, dan bisa membagikannya |
 | Menghapus data | – | ya | ya |
-| Mengubah dan mengimpor katalog produk, tahap pipeline, target, kolom tambahan, otomatisasi, formulir website, batas waktu tiket, dan balasan cepat | – | ya | ya |
+| Menyetujui diskon di atas batas | – | ya | ya |
+| Mengubah dan mengimpor katalog produk, tahap pipeline, target, kolom tambahan, otomatisasi, formulir website, batas waktu tiket, batas diskon, dan balasan cepat | – | ya | ya |
 | Tim, undangan, profil perusahaan | – | – | ya |
 
 ## Follow-up
@@ -164,6 +165,16 @@ Buat dari halaman deal lewat tombol "Buat penawaran". Alurnya: draf, terkirim, l
 - Setelah dikirim, isinya terkunci. "Revisi" mengembalikannya ke draf dan mematikan tautan pelanggan.
 - Kop, PPN, dan syarat awal diatur admin di Profil perusahaan (menu nama perusahaan di kiri atas).
 - Tautan pelanggan memakai `APP_URL`. Selama isinya `localhost`, tautan hanya bisa dibuka di laptop ini.
+
+### Persetujuan diskon
+
+Tombol "Batas diskon" di halaman Penawaran, khusus manajer dan admin. Penawaran dari sales dengan diskon di atas batas itu tidak bisa dikirim sebelum disetujui. Bawaannya kosong, artinya tanpa batas; isi 0 kalau semua diskon harus disetujui.
+
+- Sales menekan "Minta persetujuan diskon" dan menulis alasannya. Semua manajer dan admin mendapat lonceng, dan menu Penawaran menampilkan jumlah yang menunggu.
+- Selama menunggu, isi penawaran terkunci supaya yang disetujui sama dengan yang dilihat manajer. Sales bisa membatalkan permintaannya.
+- Persetujuan berlaku sampai diskon sebesar itu. Kalau persen atau rupiahnya menjadi lebih besar, harus minta lagi; kalau lebih kecil, tidak perlu.
+- Manajer dan admin mengirim penawaran tanpa persetujuan. Penawaran yang sudah terkirim tidak terpengaruh kalau batasnya diganti.
+- Yang diperiksa hanya kolom Diskon. Harga satuan yang diketik lebih murah dari katalog tidak dianggap diskon.
 
 ## Otomatisasi
 
