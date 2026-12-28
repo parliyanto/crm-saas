@@ -119,7 +119,7 @@ Halaman Target. Sales melihat miliknya sendiri; manajer dan admin melihat semua 
 | Menghapus data | – | ya | ya |
 | Menyetujui diskon di atas batas | – | ya | ya |
 | Mengubah dan mengimpor katalog produk, tahap pipeline, target, kolom tambahan, otomatisasi, formulir website, batas waktu tiket, batas diskon, dan balasan cepat | – | ya | ya |
-| Tim, undangan, profil perusahaan | – | – | ya |
+| Tim, undangan, profil perusahaan, kunci API | – | – | ya |
 
 ## Follow-up
 
@@ -199,6 +199,17 @@ Pengaturan > Formulir website, khusus manajer dan admin. Pengunjung mengisi form
 - Kontak yang sudah ada dikenali dari nomor telepon, lalu email. Datanya tidak diubah dan penanggung jawabnya tetap; isian barunya masuk ke riwayat. Deal yang masih berjalan dipakai lagi.
 - Isian robot ditahan dengan kolom jebakan, jeda waktu minimal, dan batas kiriman: 10 per menit dari satu alamat internet, 200 per jam untuk satu formulir.
 - Menghapus formulir atau mematikan "Formulir dibuka" langsung menutup tautannya. Data yang sudah masuk tetap ada.
+
+## API
+
+Pengaturan > API, khusus admin. Untuk menyambungkan website, toko online, atau aplikasi kasir. Dokumentasi untuk programmer ada di `/dokumentasi-api` dan bisa dibuka tanpa login.
+
+- Tiap sistem memakai kuncinya sendiri, paling banyak 10 per perusahaan. Kunci hanya tampil sekali; yang tersimpan di database hanya sidik jarinya.
+- Haknya "Hanya membaca" atau "Membaca dan mengisi". Kunci membuka data semua orang di perusahaan, tidak bisa menghapus data, dan tidak bisa membuat atau mengirim penawaran.
+- Yang tersedia: kontak, perusahaan, deal, produk, tiket, aktivitas, dan penawaran (baca saja).
+- Kontak dengan nomor yang sudah ada tidak dibuat dua kali. Otomatisasi ikut berjalan untuk data yang masuk.
+- Batasnya 120 panggilan per menit untuk tiap kunci (`CRM_API_PER_MINUTE`). Saat langganan perusahaan tertutup, API-nya ikut tertutup.
+- Belum ada pemberitahuan keluar (webhook). Sistem lain mengambil perubahan dengan `updated_since`.
 
 ## Kolom tambahan
 

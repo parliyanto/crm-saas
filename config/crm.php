@@ -22,6 +22,9 @@ return [
     // Tampil di halaman perusahaan yang dinonaktifkan. Contoh: "WhatsApp 0812-3456-7890".
     'support_contact' => env('CRM_SUPPORT_CONTACT'),
 
+    // Panggilan API per menit untuk satu kunci.
+    'api_per_minute' => (int) env('CRM_API_PER_MINUTE', 120),
+
     // Pembayaran online. Kosong berarti tidak ditawarkan. Kunci sandbox tidak dipakai di APP_ENV=production.
     'midtrans' => [
         'server_key' => env('MIDTRANS_SERVER_KEY'),

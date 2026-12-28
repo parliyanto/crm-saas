@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Memberships;
 
 use App\Enums\Role;
+use App\Models\ApiKey;
 use App\Models\Membership;
 use BackedEnum;
 use Closure;
@@ -64,7 +65,8 @@ class MembershipResource extends Resource
                     ->hidden(fn (Membership $record): bool => $record->user_id === auth()->id())
                     ->requiresConfirmation()
                     ->modalHeading(fn (Membership $record): string => "Keluarkan {$record->user->name}?")
-                    ->modalDescription('Aksesnya langsung hilang. Kontak dan deal miliknya dialihkan ke Anda.')
+                    ->modalDescription(fn (Membership $record): string => 'Aksesnya langsung hilang. Kontak dan deal miliknya dialihkan ke Anda.'
+                        .(ApiKey::where('created_by', $record->user_id)->exists() ? ' Ia pernah membuat kunci API. Kuncinya tetap berlaku, jadi ganti kalau mungkin masih disimpan.' : ''))
                     ->action(function (Membership $record): void {
                         self::attempt('Anggota dikeluarkan', fn () => $record->removeAndTransferTo(auth()->user()));
                     }),

@@ -6,9 +6,12 @@ use App\Support\CurrentWorkspace;
 use Filament\Events\TenantSet;
 use Filament\Resources\Resource;
 use Filament\Support\Facades\FilamentTimezone;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
 use Illuminate\Mail\Markdown;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -24,6 +27,8 @@ class AppServiceProvider extends ServiceProvider
 
         // Nama perusahaan diisi pelanggan. Tanpa ini, tautan bisa diselipkan ke email yang kita kirim.
         Markdown::withSecuredEncoding();
+
+        RateLimiter::for('api', fn (Request $request): Limit => Limit::perMinute(config('crm.api_per_minute'))->by('api-key:'.$request->attributes->get('api_key')->id));
 
         FilamentTimezone::set(config('crm.timezone'));
 
