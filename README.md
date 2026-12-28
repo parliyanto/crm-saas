@@ -117,7 +117,7 @@ Halaman Target. Sales melihat miliknya sendiri; manajer dan admin melihat semua 
 | Tiket | yang ditangani dan dari kontaknya | semua | semua |
 | Membuat laporan | dari data miliknya | ya, dan bisa membagikannya | ya, dan bisa membagikannya |
 | Menghapus data | – | ya | ya |
-| Menyetujui diskon di atas batas | – | ya | ya |
+| Menyetujui harga penawaran yang melewati batas diskon | – | ya | ya |
 | Mengubah dan mengimpor katalog produk, tahap pipeline, target, kolom tambahan, otomatisasi, formulir website, batas waktu tiket, batas diskon, dan balasan cepat | – | ya | ya |
 | Tim, undangan, profil perusahaan, kunci API | – | – | ya |
 
@@ -166,15 +166,18 @@ Buat dari halaman deal lewat tombol "Buat penawaran". Alurnya: draf, terkirim, l
 - Kop, PPN, dan syarat awal diatur admin di Profil perusahaan (menu nama perusahaan di kiri atas).
 - Tautan pelanggan memakai `APP_URL`. Selama isinya `localhost`, tautan hanya bisa dibuka di laptop ini.
 
-### Persetujuan diskon
+### Persetujuan harga
 
 Tombol "Batas diskon" di halaman Penawaran, khusus manajer dan admin. Penawaran dari sales dengan diskon di atas batas itu tidak bisa dikirim sebelum disetujui. Bawaannya kosong, artinya tanpa batas; isi 0 kalau semua diskon harus disetujui.
 
-- Sales menekan "Minta persetujuan diskon" dan menulis alasannya. Semua manajer dan admin mendapat lonceng, dan menu Penawaran menampilkan jumlah yang menunggu.
+- Sales menekan "Minta persetujuan harga" dan menulis alasannya. Semua manajer dan admin mendapat lonceng, dan menu Penawaran menampilkan jumlah yang menunggu.
 - Selama menunggu, isi penawaran terkunci supaya yang disetujui sama dengan yang dilihat manajer. Sales bisa membatalkan permintaannya.
 - Persetujuan berlaku sampai diskon sebesar itu. Kalau persen atau rupiahnya menjadi lebih besar, harus minta lagi; kalau lebih kecil, tidak perlu.
 - Manajer dan admin mengirim penawaran tanpa persetujuan. Penawaran yang sudah terkirim tidak terpengaruh kalau batasnya diganti.
-- Yang diperiksa hanya kolom Diskon. Harga satuan yang diketik lebih murah dari katalog tidak dianggap diskon.
+- Harga satuan yang diketik di bawah katalog ikut dihitung sebagai diskon, ditambah kolom Diskon. Barang dikenali dari pilihan katalog atau dari namanya, jadi mengetik nama produknya sendiri tidak melewati batas. Harga di atas katalog tidak menutup potongan di barang lain.
+- Harga pembandingnya adalah harga katalog saat barang dimasukkan. Perubahan harga katalog setelahnya tidak memengaruhi penawaran yang sudah dibuat.
+- Barang yang tidak ada di katalog tidak punya harga pembanding. Kalau katalognya lengkap, nyalakan "Barang di luar katalog juga harus disetujui" di tombol "Batas diskon". Persetujuan untuk barang seperti ini hanya berlaku selama nama, jumlah, satuan, dan harganya tidak berubah.
+- Pelanggan tidak melihat harga katalog atau potongannya, hanya harga akhirnya.
 
 ## Otomatisasi
 

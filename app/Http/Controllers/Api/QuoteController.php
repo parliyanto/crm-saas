@@ -8,7 +8,7 @@ use App\Models\QuoteItem;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
-/** Hanya dibaca: membuat dan mengirim penawaran tetap lewat CRM, supaya persetujuan diskonnya tidak terlewati. */
+/** Hanya dibaca: membuat dan mengirim penawaran tetap lewat CRM, supaya persetujuan harganya tidak terlewati. */
 class QuoteController extends ApiController
 {
     public const PATH = 'quotes';

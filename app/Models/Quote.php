@@ -18,6 +18,7 @@ use App\Support\Rupiah;
 use Database\Factories\QuoteFactory;
 use DomainException;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -40,7 +41,7 @@ class Quote extends Model
         'discount', 'tax_rate', 'notes', 'terms',
     ];
 
-    protected $attributes = ['status' => 'draft', 'discount' => 0, 'tax_rate' => 0];
+    protected $attributes = ['status' => 'draft', 'discount' => 0, 'tax_rate' => 0, 'price_cut' => 0];
 
     protected $hidden = ['public_token'];
 
@@ -51,6 +52,7 @@ class Quote extends Model
             'issued_at' => 'date',
             'valid_until' => 'date',
             'subtotal' => 'integer',
+            'price_cut' => 'integer',
             'discount' => 'integer',
             'tax_rate' => 'decimal:2',
             'tax' => 'integer',
@@ -97,7 +99,7 @@ class Quote extends Model
         return $this->hasMany(Activity::class);
     }
 
-    /** Riwayat persetujuan diskon, terbaru lebih dulu. */
+    /** Riwayat persetujuan harga, terbaru lebih dulu. */
     public function approvals(): HasMany
     {
         return $this->hasMany(QuoteApproval::class)->with(['requester', 'decider'])->latest('id');
@@ -123,10 +125,12 @@ class Quote extends Model
     public static function recalculate(int $id): void
     {
         $quote = self::withTrashed()->findOrFail($id);
-        $totals = QuoteTotals::from($quote->items()->pluck('line_total'), $quote->discount, $quote->tax_rate);
+        $items = $quote->items()->get();
+        $totals = QuoteTotals::from($items->pluck('line_total'), $quote->discount, $quote->tax_rate);
 
         self::withTrashed()->whereKey($id)->update([
             'subtotal' => $totals->subtotal,
+            'price_cut' => $items->sum(fn (QuoteItem $item): int => $item->priceCut()),
             'tax' => $totals->tax,
             'total' => $totals->total,
         ]);
@@ -138,9 +142,29 @@ class Quote extends Model
             && $this->valid_until->toDateString() < today(config('crm.timezone'))->toDateString();
     }
 
+    /** Subtotal kalau semua barang memakai harga katalog. */
+    public function listSubtotal(): int
+    {
+        return $this->subtotal + $this->price_cut;
+    }
+
+    /** Semua potongan: kolom Diskon ditambah harga satuan yang di bawah katalog. */
+    public function reduction(): int
+    {
+        return min($this->discount, $this->subtotal) + $this->price_cut;
+    }
+
     public function discountPercent(): float
     {
-        return QuoteTotals::discountPercent($this->subtotal, $this->discount);
+        return QuoteTotals::discountPercent($this->listSubtotal(), $this->reduction());
+    }
+
+    /** @return EloquentCollection<int, QuoteItem> barang di luar katalog, kalau perusahaan mengharuskannya disetujui */
+    public function unlistedItems(): EloquentCollection
+    {
+        return $this->workspace->discount_limit !== null && $this->workspace->approve_off_catalog
+            ? $this->items()->where('off_catalog', true)->get()
+            : new EloquentCollection;
     }
 
     public function isAwaitingApproval(): bool
@@ -148,16 +172,34 @@ class Quote extends Model
         return $this->approval_requested_at !== null;
     }
 
-    /** Diskon di atas batas perusahaan hanya boleh dikirim manajer dan admin, atau setelah mereka setujui. */
+    /** Potongan di atas batas perusahaan hanya boleh dikirim manajer dan admin, atau setelah mereka setujui. */
     public function needsApproval(?User $user): bool
+    {
+        return ! $user?->roleIn($this->workspace_id)?->managesAllRecords()
+            && ($this->hasUnapprovedDiscount() || $this->hasUnapprovedItems());
+    }
+
+    public function hasUnapprovedDiscount(): bool
     {
         $limit = $this->workspace->discount_limit;
 
         return $limit !== null
             && $this->discountPercent() > (float) $limit
-            && ! $user?->roleIn($this->workspace_id)?->managesAllRecords()
-            && ! $this->approvals()->where('status', ApprovalStatus::Approved)->get()
-                ->contains(fn (QuoteApproval $approval): bool => $approval->covers($this));
+            && ! $this->granted()->contains(fn (QuoteApproval $approval): bool => $approval->covers($this));
+    }
+
+    public function hasUnapprovedItems(): bool
+    {
+        $items = $this->unlistedItems();
+
+        return $items->isNotEmpty()
+            && ! $this->granted()->contains(fn (QuoteApproval $approval): bool => $approval->coversItems($items));
+    }
+
+    /** @return EloquentCollection<int, QuoteApproval> */
+    private function granted(): EloquentCollection
+    {
+        return $this->approvals()->where('status', ApprovalStatus::Approved)->get();
     }
 
     public function canBeSentBy(?User $user): bool
@@ -170,14 +212,15 @@ class Quote extends Model
     {
         $this->locked(function () use ($user, $reason): void {
             if ($this->status !== QuoteStatus::Draft || $this->isAwaitingApproval() || ! $this->needsApproval($user)) {
-                throw new DomainException('Diskon penawaran ini tidak perlu dimintakan persetujuan.');
+                throw new DomainException('Harga penawaran ini tidak perlu dimintakan persetujuan.');
             }
 
             $approval = $this->approvals()->create([
                 'requested_by' => $user->getKey(),
                 'reason' => $reason,
-                'subtotal' => $this->subtotal,
-                'discount' => $this->discount,
+                'subtotal' => $this->listSubtotal(),
+                'discount' => $this->reduction(),
+                'other_items' => $this->unlistedItems()->map->signature()->values()->all(),
             ]);
             $this->forceFill(['approval_requested_at' => now()])->save();
             QuoteApprovalNotifier::requested($approval);
@@ -187,7 +230,7 @@ class Quote extends Model
     public function decideApproval(User $user, bool $approve, ?string $note = null): void
     {
         if (! $user->roleIn($this->workspace_id)?->managesAllRecords()) {
-            throw new DomainException('Hanya manajer dan admin yang bisa memutuskan diskon.');
+            throw new DomainException('Hanya manajer dan admin yang bisa memutuskan harga.');
         }
 
         QuoteApprovalNotifier::decided($this->closeApproval($approve ? ApprovalStatus::Approved : ApprovalStatus::Rejected, $user, $note));
@@ -243,7 +286,7 @@ class Quote extends Model
 
         $this->locked(function () use ($followUp): void {
             if ($this->status === QuoteStatus::Draft && ! $this->canBeSentBy(auth()->user())) {
-                throw new DomainException('Diskon penawaran ini belum disetujui manajer.');
+                throw new DomainException('Harga penawaran ini belum disetujui manajer.');
             }
 
             $this->transitionTo(QuoteStatus::Sent, ['sent_at' => now()]);

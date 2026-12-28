@@ -31,6 +31,12 @@ final readonly class QuoteTotals
         return new self($subtotal, $discount, $tax, $taxable + $tax);
     }
 
+    /** Selisih rupiah satu baris kalau harga satuannya di bawah katalog. Harga di atas katalog tidak menutup potongan di baris lain. */
+    public static function priceCut(int|float|string|null $quantity, int $unitPrice, ?int $listPrice): int
+    {
+        return $listPrice > $unitPrice ? self::line($quantity, $listPrice) - self::line($quantity, $unitPrice) : 0;
+    }
+
     /** Dibulatkan ke atas ke perseratus persen, supaya 10,001% tetap dihitung melewati batas 10%. */
     public static function discountPercent(int $subtotal, int $discount): float
     {

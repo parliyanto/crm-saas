@@ -10,7 +10,9 @@ use App\Models\Deal;
 use App\Models\Product;
 use App\Models\Quote;
 use App\Models\QuoteApproval;
+use App\Models\QuoteItem;
 use App\Models\User;
+use App\Models\Workspace;
 use App\Support\CurrentWorkspace;
 use App\Support\QuoteDocument;
 use App\Support\QuoteTotals;
@@ -21,6 +23,7 @@ use Filament\Actions\EditAction;
 use Filament\Actions\RestoreAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Forms\Components\Select;
@@ -43,6 +46,7 @@ use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use UnitEnum;
 
@@ -129,6 +133,9 @@ class QuoteResource extends Resource
                     ->options(fn (): array => self::catalog())
                     ->getSearchResultsUsing(fn (string $search): array => self::catalog($search))
                     ->searchable()
+                    ->helperText(fn (): ?string => ! self::isManager() && self::workspace()?->discount_limit !== null && self::workspace()->approve_off_catalog
+                        ? 'Barang di luar katalog perlu disetujui manajer sebelum penawaran dikirim.'
+                        : null)
                     ->noSearchResultsMessage('Tidak ada di katalog. Bisa diketik langsung lewat Tambah item.')
                     ->dehydrated(false)
                     ->live()
@@ -154,6 +161,10 @@ class QuoteResource extends Resource
                         TableColumn::make('Total')->width('9rem'),
                     ])
                     ->schema([
+                        Hidden::make('product_id')
+                            ->dehydrateStateUsing(fn (mixed $state): ?int => is_numeric($state) ? Product::whereKey((int) $state)->value('id') : null),
+                        // Hanya untuk tampilan. Yang tersimpan selalu diambil dari katalog oleh QuoteItem.
+                        Hidden::make('list_price')->dehydrated(false),
                         TextInput::make('description')->label('Keterangan')->required()->maxLength(500),
                         TextInput::make('quantity')
                             ->label('Jumlah')
@@ -165,7 +176,12 @@ class QuoteResource extends Resource
                             ->required()
                             ->live(onBlur: true),
                         TextInput::make('unit')->label('Satuan')->maxLength(20)->placeholder('unit'),
-                        Fields::rupiah('unit_price')->label('Harga satuan')->live(onBlur: true),
+                        Fields::rupiah('unit_price')
+                            ->label('Harga satuan')
+                            ->live(onBlur: true)
+                            ->helperText(fn (Get $get): ?string => self::priceCut($get('quantity'), $get('unit_price'), $get('list_price')) > 0
+                                ? 'Katalog '.Rupiah::format((int) $get('list_price'))
+                                : null),
                         TextEntry::make('line_total_preview')
                             ->hiddenLabel()
                             ->state(fn (Get $get): string => Rupiah::format(self::line($get('quantity'), $get('unit_price')))),
@@ -193,10 +209,15 @@ class QuoteResource extends Resource
 
                         return $totals->discount > 0 ? QuoteTotals::percentText(QuoteTotals::discountPercent($totals->subtotal, $totals->discount)) : null;
                     })
-                    ->helperText(function (): ?string {
-                        $limit = app(CurrentWorkspace::class)->get()?->discount_limit;
+                    ->helperText(function (Get $get): ?string {
+                        $limit = self::workspace()?->discount_limit;
+                        $totals = self::totals($get);
+                        $cut = collect($get('items'))->sum(fn (array $item): int => self::priceCut($item['quantity'] ?? 0, $item['unit_price'] ?? 0, $item['list_price'] ?? null));
 
-                        return $limit === null || self::isManager() ? null : 'Di atas '.QuoteTotals::percentText($limit).' perlu disetujui manajer sebelum dikirim.';
+                        return collect([
+                            $cut > 0 ? 'Dengan harga di bawah katalog, total potongannya '.QuoteTotals::discountText($totals->subtotal + $cut, $totals->discount + $cut).'.' : null,
+                            $limit === null || self::isManager() ? null : 'Di atas '.QuoteTotals::percentText($limit).' perlu disetujui manajer sebelum dikirim.',
+                        ])->filter()->join(' ') ?: null;
                     })
                     ->rule(fn (Get $get) => function (string $attribute, mixed $value, callable $fail) use ($get): void {
                         if (Rupiah::parse($value) > self::totals($get)->subtotal) {
@@ -232,7 +253,7 @@ class QuoteResource extends Resource
     public static function infolist(Schema $schema): Schema
     {
         return $schema->components([
-            Section::make('Persetujuan diskon')
+            Section::make('Persetujuan harga')
                 ->columnSpanFull()
                 ->visible(fn (Quote $record): bool => self::approvalText($record) !== null || $record->approvals->isNotEmpty())
                 ->components([
@@ -240,12 +261,18 @@ class QuoteResource extends Resource
                         ->hiddenLabel()
                         ->state(fn (Quote $record): ?string => self::approvalText($record))
                         ->visible(fn (Quote $record): bool => self::approvalText($record) !== null),
+                    TextEntry::make('price_details')
+                        ->label('Rincian')
+                        ->state(fn (Quote $record): array => self::priceDetails($record))
+                        ->listWithLineBreaks()
+                        ->bulleted()
+                        ->visible(fn (Quote $record): bool => self::approvalText($record) !== null && self::priceDetails($record) !== []),
                     RepeatableEntry::make('approvals')
                         ->hiddenLabel()
                         ->visible(fn (Quote $record): bool => $record->approvals->isNotEmpty())
                         ->table([
                             EntryColumn::make('Diminta'),
-                            EntryColumn::make('Diskon'),
+                            EntryColumn::make('Harga'),
                             EntryColumn::make('Alasan'),
                             EntryColumn::make('Status'),
                             EntryColumn::make('Keputusan'),
@@ -254,7 +281,7 @@ class QuoteResource extends Resource
                             TextEntry::make('created_at')
                                 ->label('Diminta')
                                 ->state(fn (QuoteApproval $record): string => self::signature($record->requester, $record->created_at)),
-                            TextEntry::make('discount')->label('Diskon')->state(fn (QuoteApproval $record): string => $record->amount()),
+                            TextEntry::make('discount')->label('Harga')->state(fn (QuoteApproval $record): string => $record->subject()),
                             TextEntry::make('reason')->label('Alasan'),
                             TextEntry::make('status')->label('Status')->badge(),
                             TextEntry::make('note')
@@ -297,7 +324,7 @@ class QuoteResource extends Resource
             ->filters([
                 SelectFilter::make('status')->label('Status')->options(QuoteStatus::class),
                 Filter::make('awaiting_approval')
-                    ->label('Diskon menunggu persetujuan')
+                    ->label('Harga menunggu persetujuan')
                     ->toggle()
                     ->query(fn (Builder $query): Builder => $query->whereNotNull('approval_requested_at')),
                 SelectFilter::make('owner_id')
@@ -328,7 +355,7 @@ class QuoteResource extends Resource
             ->color(fn (Quote $record): string => $record->isExpired() || $record->isAwaitingApproval() ? 'warning' : $record->status->getColor());
     }
 
-    /** Diskon yang menunggu keputusan pengguna ini. Sales tidak memutuskan, jadi tidak diberi angka. */
+    /** Penawaran yang menunggu keputusan pengguna ini. Sales tidak memutuskan, jadi tidak diberi angka. */
     public static function getNavigationBadge(): ?string
     {
         $count = self::isManager() ? Quote::whereNotNull('approval_requested_at')->count() : 0;
@@ -343,7 +370,7 @@ class QuoteResource extends Resource
 
     public static function getNavigationBadgeTooltip(): string
     {
-        return 'Diskon yang menunggu persetujuan Anda';
+        return 'Penawaran yang menunggu persetujuan Anda';
     }
 
     public static function isManager(): bool
@@ -351,22 +378,48 @@ class QuoteResource extends Resource
         return (bool) auth()->user()?->currentRole()?->managesAllRecords();
     }
 
-    /** Apa yang harus dilakukan pembuka halaman ini, atau null kalau diskonnya tidak bermasalah. */
+    /** Apa yang harus dilakukan pembuka halaman ini, atau null kalau harganya tidak bermasalah. */
     private static function approvalText(Quote $quote): ?string
     {
         if ($quote->status !== QuoteStatus::Draft) {
             return null;
         }
 
-        $discount = QuoteTotals::discountText($quote->subtotal, $quote->discount);
+        $subject = self::approvalSubject($quote);
 
         return match (true) {
-            $quote->isAwaitingApproval() && self::isManager() => "Diskon {$discount} menunggu keputusan Anda. Isi penawaran terkunci sampai diputuskan.",
-            $quote->isAwaitingApproval() => "Diskon {$discount} menunggu persetujuan manajer. Isi penawaran terkunci sampai diputuskan. Untuk mengubahnya, batalkan dulu permintaannya.",
-            $quote->needsApproval(auth()->user()) => "Diskon {$discount} melewati batas ".QuoteTotals::percentText($quote->workspace->discount_limit).'. Minta persetujuan sebelum mengirim, atau turunkan diskonnya.',
-            $quote->approvals->first()?->status === ApprovalStatus::Approved && $quote->approvals->first()->covers($quote) => 'Diskon sudah disetujui dan penawaran bisa dikirim. Kalau diskonnya dinaikkan, perlu persetujuan lagi.',
+            $quote->isAwaitingApproval() && self::isManager() => "{$subject} menunggu keputusan Anda. Isi penawaran terkunci sampai diputuskan.",
+            $quote->isAwaitingApproval() => "{$subject} menunggu persetujuan manajer. Isi penawaran terkunci sampai diputuskan. Untuk mengubahnya, batalkan dulu permintaannya.",
+            $quote->needsApproval(auth()->user()) => collect([
+                $quote->hasUnapprovedDiscount()
+                    ? 'Diskon '.QuoteTotals::discountText($quote->listSubtotal(), $quote->reduction()).' melewati batas '.QuoteTotals::percentText($quote->workspace->discount_limit).'.'
+                    : null,
+                $quote->hasUnapprovedItems() ? 'Ada barang di luar katalog.' : null,
+                'Minta persetujuan sebelum mengirim, atau ubah harganya.',
+            ])->filter()->join(' '),
+            $quote->approvals->first()?->status === ApprovalStatus::Approved && $quote->approvals->first()->covers($quote) => 'Harga sudah disetujui dan penawaran bisa dikirim. Kalau harganya diturunkan lagi atau barangnya diganti, mungkin perlu persetujuan ulang.',
             default => null,
         };
+    }
+
+    public static function approvalSubject(Quote $quote): string
+    {
+        return QuoteApproval::describe($quote->listSubtotal(), $quote->reduction(), $quote->unlistedItems()->count());
+    }
+
+    /** @return list<string> barang yang membuat penawaran ini perlu disetujui, supaya manajer tidak perlu membandingkan dengan katalog sendiri */
+    private static function priceDetails(Quote $quote): array
+    {
+        $unlisted = $quote->unlistedItems()->modelKeys();
+
+        return $quote->items
+            ->filter(fn (QuoteItem $item): bool => $item->priceCut() > 0 || in_array($item->id, $unlisted, true))
+            ->map(fn (QuoteItem $item): string => "{$item->description}: ".Rupiah::format($item->unit_price).($item->priceCut() > 0
+                ? ', harga katalog '.Rupiah::format($item->list_price)
+                : ', tidak ada di katalog'))
+            ->when($quote->price_cut > 0 && $quote->discount > 0, fn (Collection $lines) => $lines->push('Kolom Diskon: '.Rupiah::format($quote->discount)))
+            ->values()
+            ->all();
     }
 
     public static function getEloquentQuery(): Builder
@@ -418,6 +471,16 @@ class QuoteResource extends Resource
     private static function line(mixed $quantity, mixed $unitPrice): int
     {
         return QuoteTotals::line(is_numeric($quantity) ? $quantity : 0, Rupiah::parse($unitPrice));
+    }
+
+    private static function priceCut(mixed $quantity, mixed $unitPrice, mixed $listPrice): int
+    {
+        return QuoteTotals::priceCut(is_numeric($quantity) ? $quantity : 0, Rupiah::parse($unitPrice), is_numeric($listPrice) ? (int) $listPrice : null);
+    }
+
+    private static function workspace(): ?Workspace
+    {
+        return app(CurrentWorkspace::class)->get();
     }
 
     private static function totals(Get $get): QuoteTotals

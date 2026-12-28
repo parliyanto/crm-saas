@@ -7,10 +7,11 @@ use App\Support\Rupiah;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 /**
- * Barang atau jasa di katalog. Isinya disalin ke item penawaran, bukan ditautkan,
- * supaya penawaran lama tidak ikut berubah saat harga berubah.
+ * Barang atau jasa di katalog. Isi dan harganya disalin ke item penawaran, supaya
+ * penawaran lama tidak ikut berubah saat harga berubah.
  */
 class Product extends Model
 {
@@ -32,14 +33,38 @@ class Product extends Model
         }
     }
 
+    /** Produk dengan nama yang sama persis; besar kecil huruf dan spasi berlebih diabaikan. */
+    public static function named(string $name): ?self
+    {
+        return blank($name) ? null : self::query()->matching($name)->get()
+            ->first(fn (self $product): bool => self::normalize($product->name) === self::normalize($name));
+    }
+
+    public function isMentionedIn(string $text): bool
+    {
+        return str_contains(self::normalize($text), self::normalize($this->name));
+    }
+
+    public static function normalize(string $text): string
+    {
+        return mb_strtolower(Str::squish($text));
+    }
+
     public function label(): string
     {
         return "{$this->name} · ".Rupiah::format($this->price).($this->unit ? " / {$this->unit}" : '');
     }
 
-    /** @return array{description: string, quantity: int, unit: ?string, unit_price: int} */
+    /** @return array{product_id: int, list_price: int, description: string, quantity: int, unit: ?string, unit_price: int} */
     public function toQuoteItem(): array
     {
-        return ['description' => $this->name, 'quantity' => 1, 'unit' => $this->unit, 'unit_price' => $this->price];
+        return [
+            'product_id' => $this->id,
+            'list_price' => $this->price,
+            'description' => $this->name,
+            'quantity' => 1,
+            'unit' => $this->unit,
+            'unit_price' => $this->price,
+        ];
     }
 }

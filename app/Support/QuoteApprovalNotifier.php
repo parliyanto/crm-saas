@@ -12,7 +12,7 @@ use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Collection;
 
-/** Pemberitahuan lonceng untuk persetujuan diskon. */
+/** Pemberitahuan lonceng untuk persetujuan harga. */
 class QuoteApprovalNotifier
 {
     /** Ke semua manajer dan admin. */
@@ -23,7 +23,7 @@ class QuoteApprovalNotifier
             ->whereKeyNot($approval->requested_by)
             ->get();
 
-        self::send($approval, $deciders, 'Minta persetujuan diskon', "Diskon {$approval->amount()} · {$approval->requester?->name}: {$approval->reason}");
+        self::send($approval, $deciders, 'Minta persetujuan harga', "{$approval->subject()} · {$approval->requester?->name}: {$approval->reason}");
     }
 
     /** Ke yang meminta. Kalau penawarannya sudah pindah tangan, ke penanggung jawabnya sekarang. */
@@ -39,8 +39,8 @@ class QuoteApprovalNotifier
         self::send(
             $approval,
             collect([$recipient]),
-            $approval->status === ApprovalStatus::Approved ? 'Diskon disetujui' : 'Diskon ditolak',
-            "Diskon {$approval->amount()} · {$approval->decider?->name}".($approval->note ? ": {$approval->note}" : ''),
+            $approval->status === ApprovalStatus::Approved ? 'Harga disetujui' : 'Harga ditolak',
+            "{$approval->subject()} · {$approval->decider?->name}".($approval->note ? ": {$approval->note}" : ''),
         );
     }
 

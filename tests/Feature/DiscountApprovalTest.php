@@ -87,7 +87,7 @@ class DiscountApprovalTest extends TestCase
 
     public function test_only_discounts_above_the_limit_need_approval(): void
     {
-        $this->page($this->quote(300_000))->assertActionHidden('requestApproval')->assertDontSee('Persetujuan diskon')->callAction('markSent');
+        $this->page($this->quote(300_000))->assertActionHidden('requestApproval')->assertDontSee('Persetujuan harga')->callAction('markSent');
         $this->assertSame(QuoteStatus::Sent, Quote::sole()->status);
 
         $quote = $this->quote(300_001);
@@ -128,7 +128,7 @@ class DiscountApprovalTest extends TestCase
         $this->page($quote)->assertActionHidden('requestApproval')->assertActionHidden('approveDiscount')->assertActionHidden('edit')->assertActionVisible('cancelApproval');
         $openEditor->set('data.discount', '2.900.000')->assertForbidden();
         $this->get(QuoteResource::getUrl('edit', ['record' => $quote]))->assertForbidden();
-        $this->assertSame([["Minta persetujuan diskon: {$quote->number}"], ["Minta persetujuan diskon: {$quote->number}"], []], [$this->bell($this->manager), $this->bell($this->admin), $this->bell($this->sari)]);
+        $this->assertSame([["Minta persetujuan harga: {$quote->number}"], ["Minta persetujuan harga: {$quote->number}"], []], [$this->bell($this->manager), $this->bell($this->admin), $this->bell($this->sari)]);
         $this->assertStringContainsString('20% (Rp 600.000)', $this->manager->notifications()->first()->data['body']);
         $this->assertStringNotContainsString('<b>', $this->manager->notifications()->first()->data['body']);
         $this->assertNull(QuoteResource::getNavigationBadge());
@@ -137,15 +137,15 @@ class DiscountApprovalTest extends TestCase
         $this->assertSame('1', QuoteResource::getNavigationBadge());
         $this->page($quote)->assertActionHidden('whatsapp')->assertActionHidden('cancelApproval')
             ->assertSee('Pesan <b>50</b> unit')
-            ->callAction('approveDiscount', ['note' => 'Sekali ini saja'])->assertNotified('Diskon disetujui');
+            ->callAction('approveDiscount', ['note' => 'Sekali ini saja'])->assertNotified('Harga disetujui');
         $this->assertNull(QuoteResource::getNavigationBadge());
 
         $approval = $quote->approvals()->sole();
         $this->assertSame([ApprovalStatus::Approved, $this->manager->id, 'Sekali ini saja'], [$approval->status, $approval->decided_by, $approval->note]);
-        $this->assertSame(["Diskon disetujui: {$quote->number}"], $this->bell($this->sari));
+        $this->assertSame(["Harga disetujui: {$quote->number}"], $this->bell($this->sari));
 
         $this->openAs($this->sari, $this->workspace);
-        $this->page($quote)->assertSee(['Diskon sudah disetujui', 'Sekali ini saja'])->assertActionVisible('edit')->callAction('whatsapp');
+        $this->page($quote)->assertSee(['Harga sudah disetujui', 'Sekali ini saja'])->assertActionVisible('edit')->callAction('whatsapp');
         $this->assertSame(QuoteStatus::Sent, $quote->fresh()->status);
     }
 
@@ -186,7 +186,7 @@ class DiscountApprovalTest extends TestCase
         $this->page($quote)->callAction('rejectDiscount', ['note' => 'Maksimal 15%']);
 
         $this->openAs($this->sari, $this->workspace);
-        $this->assertSame(["Diskon ditolak: {$quote->number}"], $this->bell($this->sari));
+        $this->assertSame(["Harga ditolak: {$quote->number}"], $this->bell($this->sari));
         $this->assertStringContainsString('Maksimal 15%', $this->sari->notifications()->first()->data['body']);
         $this->assertCannotSend($quote);
         $this->page($quote)->assertSee(['Maksimal 15%', 'melewati batas 10%'])->assertActionVisible('requestApproval');
@@ -238,7 +238,7 @@ class DiscountApprovalTest extends TestCase
 
         $this->openAs($this->manager, $this->workspace);
         $this->page($this->quote(2_000_000, ['owner_id' => $this->manager->id]))
-            ->assertActionHidden('requestApproval')->assertDontSee('Persetujuan diskon')->callAction('markSent')->assertNotified('Penawaran ditandai terkirim');
+            ->assertActionHidden('requestApproval')->assertDontSee('Persetujuan harga')->callAction('markSent')->assertNotified('Penawaran ditandai terkirim');
     }
 
     public function test_the_limit_is_set_by_managers(): void
@@ -286,6 +286,6 @@ class DiscountApprovalTest extends TestCase
 
         // Kabarnya ke penanggung jawab yang baru, bukan ke mantan anggota.
         $this->assertSame([], $this->bell($this->sari));
-        $this->assertContains("Diskon disetujui: {$quote->number}", $this->bell($this->manager));
+        $this->assertContains("Harga disetujui: {$quote->number}", $this->bell($this->manager));
     }
 }

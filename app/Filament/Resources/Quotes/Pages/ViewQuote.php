@@ -8,7 +8,6 @@ use App\Models\Chat;
 use App\Models\Quote;
 use App\Models\WhatsAppConnection;
 use App\Support\QuoteDocument;
-use App\Support\QuoteTotals;
 use App\Support\WhatsApp\Attachment;
 use App\Support\WhatsApp\GraphError;
 use App\Support\WhatsApp\Messenger;
@@ -44,7 +43,7 @@ class ViewQuote extends ViewRecord
 
         return 'Status: '.match (true) {
             $quote->isExpired() => 'Kedaluwarsa',
-            $quote->isAwaitingApproval() => 'Draf, menunggu persetujuan diskon',
+            $quote->isAwaitingApproval() => 'Draf, menunggu persetujuan harga',
             default => $quote->status->getLabel(),
         };
     }
@@ -53,10 +52,10 @@ class ViewQuote extends ViewRecord
     {
         return [
             Action::make('requestApproval')
-                ->label('Minta persetujuan diskon')
+                ->label('Minta persetujuan harga')
                 ->icon(Heroicon::OutlinedReceiptPercent)
                 ->visible(fn (): bool => $this->is(QuoteStatus::Draft) && ! $this->getRecord()->isAwaitingApproval() && $this->getRecord()->needsApproval(auth()->user()))
-                ->modalDescription(fn (): string => "Diskon {$this->discount()}. Semua manajer dan admin mendapat pemberitahuan. Isi penawaran terkunci sampai ada keputusan.")
+                ->modalDescription(fn (): string => "{$this->subject()}. Semua manajer dan admin mendapat pemberitahuan. Isi penawaran terkunci sampai ada keputusan.")
                 ->modalSubmitActionLabel('Kirim permintaan')
                 ->schema([
                     Textarea::make('reason')
@@ -71,25 +70,25 @@ class ViewQuote extends ViewRecord
                     fn (Quote $quote) => $quote->requestApproval(auth()->user(), $data['reason']),
                 )),
             Action::make('approveDiscount')
-                ->label('Setujui diskon')
+                ->label('Setujui harga')
                 ->icon(Heroicon::OutlinedCheck)
                 ->color('success')
                 ->visible(fn (): bool => $this->canDecide())
-                ->modalHeading(fn (): string => "Setujui diskon {$this->discount()}?")
-                ->modalDescription('Penawaran lalu bisa dikirim. Kalau diskonnya dinaikkan lagi, harus disetujui ulang.')
+                ->modalHeading(fn (): string => 'Setujui harga penawaran ini?')
+                ->modalDescription(fn (): string => "{$this->subject()}. Setelah disetujui, penawaran bisa dikirim. Kalau harganya diturunkan lagi, harus disetujui ulang.")
                 ->modalSubmitActionLabel('Setujui')
                 ->schema([Textarea::make('note')->label('Catatan')->rows(2)->maxLength(500)])
                 ->action(fn (array $data) => $this->change(
-                    'Diskon disetujui',
+                    'Harga disetujui',
                     fn (Quote $quote) => $quote->decideApproval(auth()->user(), true, $data['note'] ?? null),
                 )),
             Action::make('rejectDiscount')
-                ->label('Tolak diskon')
+                ->label('Tolak harga')
                 ->icon(Heroicon::OutlinedXMark)
                 ->color('danger')
                 ->visible(fn (): bool => $this->canDecide())
-                ->modalHeading(fn (): string => "Tolak diskon {$this->discount()}?")
-                ->modalDescription('Penawaran bisa diubah lagi oleh sales.')
+                ->modalHeading(fn (): string => 'Tolak harga penawaran ini?')
+                ->modalDescription(fn (): string => "{$this->subject()}. Setelah ditolak, penawaran bisa diubah lagi oleh sales.")
                 ->modalSubmitActionLabel('Tolak')
                 ->schema([
                     Textarea::make('note')
@@ -100,7 +99,7 @@ class ViewQuote extends ViewRecord
                         ->maxLength(500),
                 ])
                 ->action(fn (array $data) => $this->change(
-                    'Diskon ditolak',
+                    'Harga ditolak',
                     fn (Quote $quote) => $quote->decideApproval(auth()->user(), false, $data['note']),
                 )),
             Action::make('cancelApproval')
@@ -271,9 +270,9 @@ class ViewQuote extends ViewRecord
         return $this->is(QuoteStatus::Draft) && $this->getRecord()->isAwaitingApproval() && QuoteResource::isManager();
     }
 
-    private function discount(): string
+    private function subject(): string
     {
-        return QuoteTotals::discountText($this->getRecord()->subtotal, $this->getRecord()->discount);
+        return QuoteResource::approvalSubject($this->getRecord());
     }
 
     private function canCloseDeal(): bool
