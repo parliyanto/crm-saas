@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Deals\Pages;
 use App\Filament\Pages\Pipeline;
 use App\Filament\Resources\Deals\DealResource;
 use App\Filament\Resources\Quotes\QuoteResource;
+use App\Filament\Support\HistoryAction;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\RestoreAction;
@@ -23,6 +24,7 @@ class EditDeal extends EditRecord
                 ->icon(Heroicon::OutlinedDocumentText)
                 ->url(fn (): string => QuoteResource::getUrl('create', ['deal' => $this->getRecord()->getKey()]))
                 ->hidden(fn (): bool => $this->getRecord()->trashed()),
+            HistoryAction::make(),
             DeleteAction::make(),
             RestoreAction::make(),
         ];

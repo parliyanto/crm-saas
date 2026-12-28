@@ -84,6 +84,9 @@ class ProductImportTest extends TestCase
         // Nama dan satuan yang sudah rapi di katalog tidak ikut berubah.
         $this->assertSame([['Kopi', 'kg', 110_000], ['Teh', 'kotak', 10_000], ['Gula', 'kg', 15_000]], $this->catalog());
         $this->assertSame($coffee->id, Product::firstWhere('name', 'Kopi')->id);
+        $change = $coffee->history()->latest('id')->first();
+        $this->assertSame(['Harga satuan: Rp 100.000 → Rp 110.000'], $change->lines());
+        $this->assertStringEndsWith(', lewat Impor', $change->actor());
     }
 
     public function test_other_workspaces_are_not_seen_or_changed(): void

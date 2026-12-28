@@ -6,6 +6,7 @@ use App\Enums\TicketStatus;
 use App\Filament\Pages\Chats;
 use App\Filament\Resources\Tickets\RelationManagers\NotesRelationManager;
 use App\Filament\Resources\Tickets\TicketResource;
+use App\Filament\Support\HistoryAction;
 use App\Models\Chat;
 use App\Models\Ticket;
 use App\Support\WhatsApp\GraphError;
@@ -55,6 +56,7 @@ class EditTicket extends EditRecord
                 ->color('gray')
                 ->visible(fn (): bool => $this->chat() !== null)
                 ->url(fn (): string => Chats::getUrl(['chat' => $this->chat()->getKey()])),
+            HistoryAction::make(),
             DeleteAction::make(),
             RestoreAction::make(),
         ];

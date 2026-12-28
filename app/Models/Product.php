@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToWorkspace;
+use App\Models\Concerns\RecordsHistory;
 use App\Support\Rupiah;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
@@ -15,13 +16,20 @@ use Illuminate\Support\Str;
  */
 class Product extends Model
 {
-    use BelongsToWorkspace;
+    use BelongsToWorkspace, RecordsHistory;
+
+    protected const HISTORY = ['name' => 'Nama', 'unit' => 'Satuan', 'price' => 'Harga satuan'];
 
     protected $fillable = ['name', 'unit', 'price'];
 
     protected function casts(): array
     {
         return ['price' => 'integer'];
+    }
+
+    public function historyName(): string
+    {
+        return $this->name;
     }
 
     /** Semua kata harus ada, urutannya bebas: "arabika 1kg" menemukan "Kopi 1kg Arabika". */

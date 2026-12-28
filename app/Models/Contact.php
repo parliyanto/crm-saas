@@ -7,6 +7,7 @@ use App\Enums\LeadSource;
 use App\Models\Concerns\BelongsToWorkspace;
 use App\Models\Concerns\HasCustomFields;
 use App\Models\Concerns\HasOwner;
+use App\Models\Concerns\RecordsHistory;
 use App\Support\AutomationRunner;
 use App\Support\Phone;
 use Database\Factories\ContactFactory;
@@ -21,7 +22,12 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Contact extends Model
 {
     /** @use HasFactory<ContactFactory> */
-    use BelongsToWorkspace, HasCustomFields, HasFactory, HasOwner, SoftDeletes;
+    use BelongsToWorkspace, HasCustomFields, HasFactory, HasOwner, RecordsHistory, SoftDeletes;
+
+    protected const HISTORY = [
+        'name' => 'Nama', 'job_title' => 'Jabatan', 'phone' => 'Telepon', 'email' => 'Email', 'company_id' => 'Perusahaan',
+        'source' => 'Sumber', 'owner_id' => 'Penanggung jawab', 'notes' => 'Catatan',
+    ];
 
     protected $fillable = [
         'company_id', 'owner_id', 'name', 'job_title', 'phone', 'email', 'source', 'notes', 'custom',
@@ -45,6 +51,11 @@ class Contact extends Model
     protected function phone(): Attribute
     {
         return Attribute::set(fn (?string $value) => Phone::normalize($value));
+    }
+
+    public function historyName(): string
+    {
+        return $this->name;
     }
 
     public function company(): BelongsTo

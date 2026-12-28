@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\ApiKey;
+use App\Support\ChangeLog;
 use App\Support\CurrentWorkspace;
 use Closure;
 use Illuminate\Http\Request;
@@ -36,7 +37,7 @@ class AuthenticateApiKey
         $key->recordUse();
         $request->attributes->set('api_key', $key);
 
-        $response = $this->current->run($key->workspace, fn (): Response => $next($request));
+        $response = $this->current->run($key->workspace, fn (): Response => ChangeLog::as("API ({$key->name})", fn (): Response => $next($request)));
         $response->headers->set('Cache-Control', 'no-store, private');
 
         return $response;

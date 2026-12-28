@@ -49,7 +49,7 @@ class WebFormSubmission
 
     public function save(): void
     {
-        DB::transaction(function (): void {
+        ChangeLog::as("Formulir website ({$this->form->name})", fn () => DB::transaction(function (): void {
             // Baris formulir dikunci, supaya giliran sales tidak dobel dan kontak yang sama tidak tercatat dua kali.
             $form = WebForm::lockForUpdate()->findOrFail($this->form->getKey());
             $contact = $this->existingContact();
@@ -89,7 +89,7 @@ class WebFormSubmission
             $form->forceFill(['submissions_count' => $form->submissions_count + 1, 'last_submitted_at' => now()])->save();
 
             DB::afterCommit(fn () => rescue(fn () => $this->notify($form, $contact, $deal, $owner, $isNew)));
-        });
+        }), isAutomatic: true);
     }
 
     private function clean(mixed $value, bool $multiline): ?string

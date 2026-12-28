@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Support\ChangeLog;
 use App\Support\CurrentWorkspace;
 use Filament\Events\TenantSet;
 use Filament\Resources\Resource;
@@ -19,6 +20,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(CurrentWorkspace::class);
+        $this->app->scoped(ChangeLog::class);
     }
 
     public function boot(): void

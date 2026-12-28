@@ -100,6 +100,7 @@ class WebFormTest extends TestCase
             $this->assertSame(['Rina Wati', '+6281234567890', 'rina@toko.test', LeadSource::Website, $this->sari->id], [$contact->name, $contact->phone, $contact->email, $contact->source, $contact->owner_id]);
             $this->assertSame('Toko Rina', Company::sole()->name);
             $this->assertSame([$tag->id], $contact->tags->modelKeys());
+            $this->assertStringStartsWith('Formulir website (', $contact->history()->sole()->actor());
 
             $deal = Deal::sole();
             $this->assertSame(['Website', "Butuh 10 meja\nkirim ke Bogor", $this->sari->id, $contact->company_id], [$deal->title, $deal->notes, $deal->owner_id, $deal->company_id]);

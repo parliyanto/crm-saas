@@ -8,6 +8,7 @@ use App\Models\ChatMessage;
 use App\Models\Contact;
 use App\Models\User;
 use App\Models\WhatsAppConnection;
+use App\Support\ChangeLog;
 use Closure;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -64,7 +65,8 @@ class Messenger
             throw new GraphError('Chat ini baru saja diambil rekan Anda.');
         }
 
-        $chat->contact->refresh();
+        // Lewat query langsung, jadi harus dicatat sendiri.
+        ChangeLog::changed($chat->contact->refresh(), ['owner_id' => ['label' => 'Penanggung jawab', 'from' => null, 'to' => $user->name]]);
     }
 
     private function ensureWindowIsOpen(Chat $chat): void

@@ -9,6 +9,7 @@ use App\Enums\QuoteStatus;
 use App\Enums\StageType;
 use App\Models\Concerns\BelongsToWorkspace;
 use App\Models\Concerns\HasOwner;
+use App\Models\Concerns\RecordsHistory;
 use App\Support\AutomationRunner;
 use App\Support\LocalTime;
 use App\Support\Phone;
@@ -30,7 +31,13 @@ use Illuminate\Support\Str;
 class Quote extends Model
 {
     /** @use HasFactory<QuoteFactory> */
-    use BelongsToWorkspace, HasFactory, HasOwner, SoftDeletes;
+    use BelongsToWorkspace, HasFactory, HasOwner, RecordsHistory, SoftDeletes;
+
+    protected const HISTORY = [
+        'status' => 'Status', 'deal_id' => 'Deal', 'contact_id' => 'Kontak', 'company_id' => 'Perusahaan', 'owner_id' => 'Penanggung jawab',
+        'issued_at' => 'Tanggal', 'valid_until' => 'Berlaku sampai', 'discount' => 'Diskon', 'tax_rate' => 'PPN',
+        'notes' => 'Catatan untuk pelanggan', 'terms' => 'Syarat dan ketentuan',
+    ];
 
     public const VALID_DAYS = 14;
 
@@ -87,6 +94,11 @@ class Quote extends Model
             'company_id' => 'companies',
             'owner_id' => 'memberships',
         ];
+    }
+
+    public function historyName(): string
+    {
+        return $this->number;
     }
 
     public function items(): HasMany

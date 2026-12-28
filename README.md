@@ -119,6 +119,8 @@ Halaman Target. Sales melihat miliknya sendiri; manajer dan admin melihat semua 
 | Menghapus data | – | ya | ya |
 | Menyetujui harga penawaran yang melewati batas diskon | – | ya | ya |
 | Mengubah dan mengimpor katalog produk, tahap pipeline, target, kolom tambahan, otomatisasi, formulir website, batas waktu tiket, batas diskon, dan balasan cepat | – | ya | ya |
+| Riwayat satu data | data yang bisa dibukanya, kecuali produk | ya | ya |
+| Daftar semua perubahan | – | ya | ya |
 | Tim, undangan, profil perusahaan, kunci API | – | – | ya |
 
 ## Follow-up
@@ -213,6 +215,15 @@ Pengaturan > API, khusus admin. Untuk menyambungkan website, toko online, atau a
 - Kontak dengan nomor yang sudah ada tidak dibuat dua kali. Otomatisasi ikut berjalan untuk data yang masuk.
 - Batasnya 120 panggilan per menit untuk tiap kunci (`CRM_API_PER_MINUTE`). Saat langganan perusahaan tertutup, API-nya ikut tertutup.
 - Belum ada pemberitahuan keluar (webhook). Sistem lain mengambil perubahan dengan `updated_since`.
+
+## Riwayat perubahan
+
+Tombol "Riwayat" di halaman kontak, perusahaan, deal, penawaran, dan tiket, serta di daftar produk, menampilkan siapa mengubah apa dan kapan, lengkap dengan isi sebelum dan sesudahnya. Di penawaran, tombolnya ada di menu titik tiga. Semua perubahan sekaligus ada di Pengaturan > Riwayat perubahan, khusus manajer dan admin, dan bisa disaring menurut orang, jenis data, kejadian, dan tanggal.
+
+- Satu kali simpan menjadi satu catatan, termasuk perubahan barang di penawaran dan tag di kontak.
+- Perubahan yang bukan dilakukan orang ditulis menurut asalnya: Otomatisasi, API, Formulir website, atau Chat WhatsApp. Impor ditulis atas nama yang mengimpor.
+- Catatannya tidak bisa diubah atau dihapus dari aplikasi, dan tetap ada walau datanya dihapus atau anggotanya sudah keluar. Karena itu, isi lama yang sudah dihapus dari sebuah data masih terbaca di riwayatnya.
+- Perubahan sebelum fitur ini dipasang tidak tercatat. Yang tidak dicatat: siapa yang hanya melihat data, dan perubahan pengaturan seperti peran anggota atau tahap pipeline.
 
 ## Kolom tambahan
 

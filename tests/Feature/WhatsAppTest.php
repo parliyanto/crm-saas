@@ -211,6 +211,10 @@ class WhatsAppTest extends TestCase
         $message = ChatMessage::where('wa_message_id', 'wamid.keluar')->sole();
         $this->assertSame([$this->sales->id, MessageStatus::Sent], [$message->user_id, $message->status]);
         $this->assertSame($this->sales->id, $chat->contact->fresh()->owner_id);
+        $this->assertSame(
+            [['Chat WhatsApp', []], [$this->sales->name, ["Penanggung jawab: kosong → {$this->sales->name}"]]],
+            $chat->contact->history()->with('user')->orderBy('id')->get()->map(fn ($change): array => [$change->actor(), $change->lines()])->all(),
+        );
         $this->assertNull($chat->fresh()->awaiting_since);
 
         // Sekarang sudah milik sales itu, jadi sales lain tidak melihatnya lagi.

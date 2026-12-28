@@ -7,6 +7,7 @@ use App\Enums\TicketStatus;
 use App\Models\Concerns\BelongsToWorkspace;
 use App\Models\Concerns\HasCustomFields;
 use App\Models\Concerns\HasOwner;
+use App\Models\Concerns\RecordsHistory;
 use App\Support\CurrentWorkspace;
 use App\Support\TicketNotifier;
 use Carbon\CarbonImmutable;
@@ -24,7 +25,12 @@ use Illuminate\Support\Facades\DB;
 class Ticket extends Model
 {
     /** @use HasFactory<TicketFactory> */
-    use BelongsToWorkspace, HasCustomFields, HasFactory, HasOwner, SoftDeletes;
+    use BelongsToWorkspace, HasCustomFields, HasFactory, HasOwner, RecordsHistory, SoftDeletes;
+
+    protected const HISTORY = [
+        'subject' => 'Masalah', 'description' => 'Penjelasan', 'contact_id' => 'Kontak', 'owner_id' => 'Penanggung jawab', 'priority' => 'Prioritas',
+        'status' => 'Status', 'due_at' => 'Batas waktu', 'resolution' => 'Penyelesaian',
+    ];
 
     protected $fillable = ['contact_id', 'owner_id', 'subject', 'description', 'priority', 'status', 'due_at', 'resolution', 'custom'];
 
@@ -121,6 +127,11 @@ class Ticket extends Model
     protected function overdue(Builder $query): void
     {
         $query->active()->where($this->qualifyColumn('due_at'), '<', now());
+    }
+
+    public function historyName(): string
+    {
+        return "{$this->code()} {$this->subject}";
     }
 
     public function code(): string

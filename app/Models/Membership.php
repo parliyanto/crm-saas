@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\Role;
 use App\Models\Concerns\BelongsToWorkspace;
+use App\Support\ChangeLog;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\DB;
@@ -39,10 +40,11 @@ class Membership extends Model
     /** Mengeluarkan anggota; kontak, deal, penawaran, tiket, dan target miliknya dialihkan ke $heir. */
     public function removeAndTransferTo(User $heir): void
     {
-        DB::transaction(function () use ($heir): void {
+        ChangeLog::as('pengalihan data anggota yang keluar', fn () => DB::transaction(function () use ($heir): void {
             $this->ensureNotLastAdmin();
 
             foreach ([Contact::class, Deal::class, Quote::class, Ticket::class] as $model) {
+                ChangeLog::transferring($model, $this->user, $heir);
                 $model::withTrashed()
                     ->where('owner_id', $this->user_id)
                     ->update(['owner_id' => $heir->getKey()]);
@@ -72,7 +74,7 @@ class Membership extends Model
             }
 
             $this->delete();
-        });
+        }));
     }
 
     private function ensureNotLastAdmin(): void

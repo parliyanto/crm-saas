@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Quotes\Pages;
 
 use App\Enums\QuoteStatus;
 use App\Filament\Resources\Quotes\QuoteResource;
+use App\Filament\Support\HistoryAction;
 use App\Models\Chat;
 use App\Models\Quote;
 use App\Models\WhatsAppConnection;
@@ -207,6 +208,7 @@ class ViewQuote extends ViewRecord
                     ->requiresConfirmation()
                     ->modalDescription('Penawaran kembali menjadi draf. Tautan pelanggan tidak bisa dibuka sampai dikirim lagi, tetapi PDF yang sudah terkirim tetap ada di pelanggan.')
                     ->action(fn () => $this->change('Penawaran bisa diubah lagi', fn (Quote $quote) => $quote->revise())),
+                HistoryAction::make(),
                 DeleteAction::make(),
                 RestoreAction::make(),
             ]),

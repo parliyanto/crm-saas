@@ -6,6 +6,7 @@ use App\Enums\AutomationTrigger;
 use App\Models\Concerns\BelongsToWorkspace;
 use App\Models\Concerns\HasCustomFields;
 use App\Models\Concerns\HasOwner;
+use App\Models\Concerns\RecordsHistory;
 use App\Support\AutomationRunner;
 use Database\Factories\DealFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -20,7 +21,12 @@ use Illuminate\Support\Facades\DB;
 class Deal extends Model
 {
     /** @use HasFactory<DealFactory> */
-    use BelongsToWorkspace, HasCustomFields, HasFactory, HasOwner, SoftDeletes;
+    use BelongsToWorkspace, HasCustomFields, HasFactory, HasOwner, RecordsHistory, SoftDeletes;
+
+    protected const HISTORY = [
+        'title' => 'Judul', 'stage_id' => 'Tahap', 'value' => 'Nilai', 'contact_id' => 'Kontak', 'company_id' => 'Perusahaan',
+        'owner_id' => 'Penanggung jawab', 'expected_close_date' => 'Perkiraan closing', 'lost_reason' => 'Alasan gagal', 'notes' => 'Catatan',
+    ];
 
     protected $fillable = [
         'stage_id', 'contact_id', 'company_id', 'owner_id', 'title', 'value',
@@ -113,6 +119,11 @@ class Deal extends Model
     {
         $stage->deals()->orderBy('position')->orderBy('id')->pluck('id')
             ->each(fn (int $id, int $index) => self::whereKey($id)->toBase()->update(['position' => $index]));
+    }
+
+    public function historyName(): string
+    {
+        return $this->title;
     }
 
     public function stage(): BelongsTo

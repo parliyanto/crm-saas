@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Contacts\Pages;
 
 use App\Filament\Pages\Chats;
 use App\Filament\Resources\Contacts\ContactResource;
+use App\Filament\Support\HistoryAction;
 use App\Models\Chat;
 use App\Models\WhatsAppConnection;
 use Filament\Actions\Action;
@@ -38,6 +39,7 @@ class EditContact extends EditRecord
                         ? 'Nomor ini juga tercatat di kontak milik rekan Anda, dan chat-nya ada di sana.'
                         : 'Isi dan simpan nomor WhatsApp kontak ini dulu.')->send();
                 }),
+            HistoryAction::make(),
             DeleteAction::make(),
             RestoreAction::make(),
         ];

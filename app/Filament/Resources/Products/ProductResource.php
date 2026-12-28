@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Products;
 
 use App\Filament\Support\Fields;
+use App\Filament\Support\HistoryAction;
 use App\Models\Product;
 use App\Support\Rupiah;
 use BackedEnum;
@@ -63,6 +64,7 @@ class ProductResource extends Resource
             ])
             ->defaultSort('name')
             ->recordActions([
+                HistoryAction::make()->visible(fn (Product $record): bool => auth()->user()->can('update', $record)),
                 EditAction::make(),
                 DeleteAction::make()->modalDescription('Penawaran yang sudah memakai produk ini tidak berubah.'),
             ])

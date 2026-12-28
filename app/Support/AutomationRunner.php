@@ -74,7 +74,7 @@ class AutomationRunner
         }
 
         try {
-            [$status, $message] = DB::transaction(fn (): array => self::perform($automation, $subject));
+            [$status, $message] = ChangeLog::as('Otomatisasi', fn (): array => DB::transaction(fn (): array => self::perform($automation, $subject)), isAutomatic: true);
         } catch (Throwable $exception) {
             report($exception);
             [$status, $message] = [AutomationRunStatus::Failed, 'Terjadi kesalahan di sistem.'];

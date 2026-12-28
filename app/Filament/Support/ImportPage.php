@@ -2,6 +2,7 @@
 
 namespace App\Filament\Support;
 
+use App\Support\ChangeLog;
 use App\Support\Import\Importer;
 use App\Support\Import\Spreadsheet;
 use App\Support\Import\UnreadableSpreadsheet;
@@ -193,7 +194,7 @@ abstract class ImportPage extends Page
             return;
         }
 
-        $importer->run($entries);
+        ChangeLog::as('Impor', fn () => $importer->run($entries));
 
         $this->result = $summary;
         $this->storeProblems($entries, $sheet);

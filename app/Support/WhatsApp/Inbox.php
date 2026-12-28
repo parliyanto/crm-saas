@@ -12,6 +12,7 @@ use App\Models\Contact;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Models\WhatsAppConnection;
+use App\Support\ChangeLog;
 use App\Support\CurrentWorkspace;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
@@ -30,7 +31,7 @@ class Inbox
      */
     public function receive(array $value): bool
     {
-        return DB::transaction(function () use ($value): bool {
+        return ChangeLog::as('Chat WhatsApp', fn (): bool => DB::transaction(function () use ($value): bool {
             // Diproses satu per satu per perusahaan, supaya dua pesan bersamaan tidak membuat chat dobel.
             WhatsAppConnection::lockForUpdate()->first();
 
@@ -45,7 +46,7 @@ class Inbox
             }
 
             return $isComplete;
-        });
+        }), isAutomatic: true);
     }
 
     /** @return array{phone: ?string, user: ?string, name: ?string} */
