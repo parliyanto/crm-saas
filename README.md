@@ -163,7 +163,7 @@ Pelanggan > Tiket. Setiap keluhan atau permintaan pelanggan menjadi satu tiket b
 
 Buat dari halaman deal lewat tombol "Buat penawaran". Alurnya: draf, terkirim, lalu disetujui atau ditolak.
 
-- **Katalog** ada di Penjualan > Produk: nama, satuan, dan harga. Di form penawaran, pilih dari "Ambil dari katalog" dan barisnya terisi. Harga di penawaran masih bisa diubah, dan penawaran lama tidak ikut berubah saat harga katalog berubah.
+- **Katalog** ada di Penjualan > Produk: nama, satuan, dan harga. Di form penawaran, pilih dari "Ambil dari katalog" dan barisnya terisi. Baris isian awal dari deal otomatis diganti, kecuali sudah diubah. Harga di penawaran masih bisa diubah, dan penawaran lama tidak ikut berubah saat harga katalog berubah.
 - Setelah dikirim, isinya terkunci. "Revisi" mengembalikannya ke draf dan mematikan tautan pelanggan.
 - Kop, PPN, dan syarat awal diatur admin di Profil perusahaan (menu nama perusahaan di kiri atas).
 - Tautan pelanggan memakai `APP_URL`. Selama isinya `localhost`, tautan hanya bisa dibuka di laptop ini.
@@ -267,8 +267,8 @@ HP hilang: masuk memakai kode pemulihan, atau jalankan `php artisan crm:reset-2f
 
 Bawaannya memakai SQLite, sedangkan server memakai PostgreSQL. Sebelum memasang versi baru yang mengubah query, jalankan juga di PostgreSQL. Salinan portabelnya ada di `.tools\pgsql`:
 
-    .tools\pgsql\bin\pg_ctl -D .tools\pgsql-data -o "-p 55440" -l .tools\pgsql.log start
-    $env:DB_CONNECTION='pgsql'; $env:DB_PORT='55440'; $env:DB_USERNAME='crm'; $env:DB_DATABASE='crm_test'
+    .tools\pgsql\bin\pg_ctl -D .tools\pgsql-data -o "-p 45440" -l .tools\pgsql.log start
+    $env:DB_CONNECTION='pgsql'; $env:DB_PORT='45440'; $env:DB_USERNAME='crm'; $env:DB_DATABASE='crm_test'
     .\crm test --parallel
     .tools\pgsql\bin\pg_ctl -D .tools\pgsql-data stop
 

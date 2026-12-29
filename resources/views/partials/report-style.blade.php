@@ -15,6 +15,9 @@
     .db-card { background: var(--card); border: 1px solid var(--line); border-radius: .75rem; padding: 1.125rem 1.25rem; min-width: 0; }
     .db-label, .db-note { font-size: .8125rem; color: var(--muted); }
     .db-value { margin: .25rem 0; font-size: 1.5rem; line-height: 1.3; font-weight: 600; overflow-wrap: anywhere; }
+    /* Mengecil mengikuti lebar kartu, supaya "Rp 404.000.000" tidak patah menjadi dua baris. */
+    .db-tiles > .db-card { container-type: inline-size; }
+    .db-tiles .db-value { font-size: clamp(1.125rem, 11.5cqi, 1.5rem); }
     .db-late { color: var(--danger); }
     .db-card h2 { margin: 0; font-size: .9375rem; font-weight: 600; }
     .db-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .25rem 1rem; margin-bottom: 1rem; }

@@ -7,12 +7,14 @@ use App\Filament\Resources\Products\Pages\ManageProducts;
 use App\Filament\Resources\Quotes\Pages\CreateQuote;
 use App\Filament\Resources\Quotes\Pages\EditQuote;
 use App\Models\Contact;
+use App\Models\Deal;
 use App\Models\Product;
 use App\Models\Quote;
 use App\Models\User;
 use App\Models\Workspace;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -86,6 +88,27 @@ class ProductTest extends TestCase
             Quote::sole()->items->map(fn ($item) => [$item->description, $item->unit, $item->unit_price])->all(),
         );
         $this->assertSame(2_500, $cup->fresh()->price);
+    }
+
+    public function test_the_row_prefilled_from_a_deal_is_replaced_unless_it_was_changed(): void
+    {
+        $this->openAs($this->sales, $this->workspace);
+        $coffee = $this->product('Kopi', 120_000, 'kg');
+        $cup = $this->product('Gelas', 2_500);
+        $deal = Deal::factory()->create(['title' => 'Kopi Toko Berkah', 'value' => 9_500_000, 'owner_id' => $this->sales->id]);
+        $names = fn (Testable $page): array => array_column($page->get('data.items'), 'description');
+        $open = fn (): Testable => Livewire::withQueryParams(['deal' => $deal->id])->test(CreateQuote::class);
+
+        $page = $open()->assertSee('Rp 9.500.000');
+        $this->assertSame(['Kopi Toko Berkah'], $names($page));
+        $page->set('data.catalog', $coffee->id)->set('data.catalog', $cup->id);
+        $this->assertSame(['Kopi', 'Gelas'], $names($page));
+
+        foreach (['description' => 'Jasa kirim', 'unit_price' => '9.000.000', 'quantity' => 2] as $field => $value) {
+            $page = $open();
+            $page->set('data.items.'.array_key_first($page->get('data.items')).".{$field}", $value)->set('data.catalog', $coffee->id);
+            $this->assertCount(2, $names($page), "Baris yang sudah diubah ({$field}) tidak boleh hilang.");
+        }
     }
 
     public function test_adding_to_an_existing_quote_keeps_its_items_and_later_price_changes_do_not_touch_it(): void

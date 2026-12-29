@@ -275,6 +275,27 @@ class QuoteTest extends TestCase
         Livewire::test(ViewQuote::class, ['record' => $quote->id])->callAction('pdf')->assertFileDownloaded();
     }
 
+    public function test_preview_is_only_rebuilt_when_the_document_changes(): void
+    {
+        $quote = Quote::factory()->create();
+        $page = Livewire::test(ViewQuote::class, ['record' => $quote->id]);
+        $key = function () use ($page): string {
+            $this->assertSame(1, preg_match('/<iframe\s+wire:key="(quote-\w+)"\s+wire:ignore\s/', $page->html(), $match));
+
+            return $match[1];
+        };
+
+        // Tanpa ini tinggi iframe hilang setiap kali tombol dipakai, dan totalnya tidak terlihat.
+        $draft = $key();
+        $page->call('$refresh');
+        $this->assertSame($draft, $key());
+
+        // Tulisan DRAF harus hilang setelah terkirim.
+        $page->callAction('markSent');
+        $this->assertSame(QuoteStatus::Sent, $quote->fresh()->status);
+        $this->assertNotSame($draft, $key());
+    }
+
     /** Mengosongkan workspace aktif, seperti request baru dari orang luar. */
     private function refreshApplicationContext(): void
     {

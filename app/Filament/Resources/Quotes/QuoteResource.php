@@ -143,9 +143,8 @@ class QuoteResource extends Resource
                         $set('catalog', null);
 
                         if (is_numeric($state) && ($product = Product::find((int) $state))) {
-                            // Baris yang masih kosong diganti, bukan ditambah di bawahnya.
-                            $items = collect($get('items'))
-                                ->reject(fn (array $item): bool => blank($item['description'] ?? null) && Rupiah::parse($item['unit_price'] ?? 0) === 0);
+                            // Baris yang masih kosong atau masih isian awal dari deal diganti, supaya totalnya tidak dobel.
+                            $items = collect($get('items'))->reject(self::isUntouched(...));
                             $set('items', [...$items, (string) Str::uuid() => $product->toQuoteItem()]);
                         }
                     }),
@@ -165,6 +164,7 @@ class QuoteResource extends Resource
                             ->dehydrateStateUsing(fn (mixed $state): ?int => is_numeric($state) ? Product::whereKey((int) $state)->value('id') : null),
                         // Hanya untuk tampilan. Yang tersimpan selalu diambil dari katalog oleh QuoteItem.
                         Hidden::make('list_price')->dehydrated(false),
+                        Hidden::make('prefilled')->dehydrated(false),
                         TextInput::make('description')->label('Keterangan')->required()->maxLength(500),
                         TextInput::make('quantity')
                             ->label('Jumlah')
@@ -188,13 +188,14 @@ class QuoteResource extends Resource
                     ])
                     ->default(function (): array {
                         $deal = self::sourceDeal();
-
-                        return [[
+                        $item = [
                             'description' => $deal?->title,
                             'quantity' => 1,
                             'unit' => null,
                             'unit_price' => $deal->value ?? 0,
-                        ]];
+                        ];
+
+                        return [[...$item, 'prefilled' => self::fingerprint($item)]];
                     })
                     ->minItems(1)
                     ->maxItems(100)
@@ -466,6 +467,19 @@ class QuoteResource extends Resource
         return Product::query()->matching($search)->orderBy('name')->limit(50)->get()
             ->mapWithKeys(fn (Product $product): array => [$product->id => $product->label()])
             ->all();
+    }
+
+    /** Baris kosong, atau baris isian awal yang belum disentuh pengguna. */
+    private static function isUntouched(array $item): bool
+    {
+        return (blank($item['description'] ?? null) && Rupiah::parse($item['unit_price'] ?? 0) === 0)
+            || (filled($item['prefilled'] ?? null) && $item['prefilled'] === self::fingerprint($item));
+    }
+
+    /** @param array<string, mixed> $item */
+    private static function fingerprint(array $item): string
+    {
+        return implode('|', [$item['description'] ?? '', (float) ($item['quantity'] ?? 0), $item['unit'] ?? '', Rupiah::parse($item['unit_price'] ?? 0)]);
     }
 
     private static function line(mixed $quantity, mixed $unitPrice): int
