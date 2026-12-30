@@ -54,6 +54,8 @@ trait HasSubscription
         $today = LocalTime::today();
 
         return match (true) {
+            $this->isErased() => SubscriptionStatus::Erased,
+            $this->isBeingDeleted() => SubscriptionStatus::Closing,
             $this->suspended_at !== null => SubscriptionStatus::Suspended,
             $this->active_until === null => SubscriptionStatus::Unlimited,
             $this->active_until->gte($today) => $this->plan_id ? SubscriptionStatus::Active : SubscriptionStatus::Trial,
@@ -79,6 +81,22 @@ trait HasSubscription
     {
         $today = LocalTime::today()->toDateString();
         $graceStart = LocalTime::today()->subDays((int) config('crm.grace_days'))->toDateString();
+
+        if ($status === SubscriptionStatus::Erased) {
+            $query->whereNotNull('erased_at');
+
+            return;
+        }
+
+        $query->whereNull('erased_at');
+
+        if ($status === SubscriptionStatus::Closing) {
+            $query->whereNotNull('delete_after');
+
+            return;
+        }
+
+        $query->whereNull('delete_after');
 
         if ($status === SubscriptionStatus::Suspended) {
             $query->whereNotNull('suspended_at');
@@ -114,11 +132,11 @@ trait HasSubscription
         });
     }
 
-    /** Masa aktifnya habis dalam $days hari, atau sudah lewat. Yang dinonaktifkan manual tidak dihitung. */
+    /** Masa aktifnya habis dalam $days hari, atau sudah lewat. Yang dinonaktifkan manual atau menunggu dihapus tidak dihitung. */
     #[Scope]
     protected function dueWithin(Builder $query, int $days): void
     {
-        $query->whereNull('suspended_at')->where('active_until', '<', LocalTime::today()->addDays($days + 1)->toDateString());
+        $query->whereNull(['suspended_at', 'delete_after'])->where('active_until', '<', LocalTime::today()->addDays($days + 1)->toDateString());
     }
 
     public function setSubscription(?int $planId, ?CarbonInterface $activeUntil): void

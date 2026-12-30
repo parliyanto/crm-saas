@@ -39,6 +39,6 @@
     <h2 id="langganan">Langganan dan data</h2>
     <details><summary>Bagaimana memperpanjang?</summary><p>Admin membuka Pengaturan > Langganan. Masa aktif yang baru disambung dari tanggal berakhir yang lama, jadi membayar lebih awal tidak merugikan.</p></details>
     <details><summary>Di mana bukti pembayarannya?</summary><p>Di Pengaturan > Langganan, bagian Riwayat pembayaran, tekan "Bukti" di baris pembayarannya.</p></details>
-    <details><summary>Bagaimana mengunduh semua data perusahaan?</summary><p>Admin membuka Profil perusahaan, lalu "Unduh semua data". Hasilnya file zip berisi CSV yang bisa dibuka di Excel.</p></details>
+    <details><summary>Bagaimana mengunduh semua data perusahaan?</summary><p>Admin membuka Profil perusahaan, lalu "Unduh semua data". Hasilnya satu file Excel dengan lembar untuk tiap jenis data. Foto dan dokumen dari chat tidak ikut di dalamnya.</p></details>
     <details><summary>Bagaimana menghapus perusahaan?</summary><p>Admin membuka Profil perusahaan, lalu "Hapus perusahaan". Datanya dihapus setelah {{ \App\Support\Legal::DELETION_DAYS }} hari, dan bisa dibatalkan sebelum itu.</p></details>
 </x-site-page>

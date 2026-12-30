@@ -2,12 +2,15 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Pages\Auth\EditProfile;
 use App\Filament\Pages\Auth\Register;
 use App\Filament\Pages\Tenancy\EditWorkspace;
 use App\Filament\Pages\Tenancy\RegisterWorkspace;
 use App\Filament\Resources\Memberships\MembershipResource;
 use App\Filament\Support\InitialsAvatar;
 use App\Http\Controllers\ChatMediaController;
+use App\Http\Controllers\ReceiptController;
+use App\Http\Controllers\WorkspaceDataController;
 use App\Http\Middleware\EnsureWorkspaceIsActive;
 use App\Http\Middleware\RecordMemberActivity;
 use App\Models\Invitation;
@@ -49,7 +52,7 @@ class AppPanelProvider extends PanelProvider
             ->registration(Register::class)
             ->passwordReset()
             ->emailVerification(isRequired: config('crm.verify_email'))
-            ->profile()
+            ->profile(EditProfile::class)
             // Sesi login dipakai bersama panel pemilik, jadi kodenya juga harus diminta di sini.
             ->multiFactorAuthentication([AppAuthentication::make()->recoverable()->brandName(config('app.name'))])
             ->tenant(Workspace::class, slugAttribute: 'slug')
@@ -85,7 +88,11 @@ class AppPanelProvider extends PanelProvider
             ])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
-            ->authenticatedTenantRoutes(fn () => Route::get('/chat/berkas/{message}', ChatMediaController::class)->whereNumber('message')->name('chat.media'))
+            ->authenticatedTenantRoutes(function (): void {
+                Route::get('/chat/berkas/{message}', ChatMediaController::class)->whereNumber('message')->name('chat.media');
+                Route::get('/langganan/{payment}/bukti', ReceiptController::class)->whereNumber('payment')->middleware('throttle:30,1')->name('billing.receipt');
+                Route::get('/unduh-data', [WorkspaceDataController::class, 'download'])->middleware('throttle:5,10')->name('data.download');
+            })
             ->databaseNotifications()
             ->databaseNotificationsPolling('60s')
             ->databaseTransactions()

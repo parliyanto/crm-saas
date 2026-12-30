@@ -118,7 +118,7 @@ class SubscriptionActions
             ->label('Naikkan paket')
             ->icon(Heroicon::OutlinedArrowTrendingUp)
             ->authorize('manageSubscription')
-            ->visible(fn (Workspace $record): bool => self::upgrades($record)->isNotEmpty())
+            ->visible(fn (Workspace $record): bool => ! $record->isBeingDeleted() && self::upgrades($record)->isNotEmpty())
             ->modalHeading(fn (Workspace $record): string => "Naikkan paket {$record->name}")
             ->modalDescription(fn (Workspace $record): string => "Sekarang {$record->plan->name}. Paket barunya langsung berlaku, dan tanggal berakhirnya tetap {$record->active_until->translatedFormat('j F Y')}.")
             ->modalSubmitActionLabel('Simpan')

@@ -110,6 +110,24 @@ class BillingTest extends TestCase
         $this->assertSame($expected->isBlocked() ? 403 : 200, $this->open($this->admin)->status());
     }
 
+    public function test_companies_waiting_for_deletion_have_their_own_status(): void
+    {
+        $this->workspace->setSubscription(null, now()->subDay());
+        $this->workspace->suspend();
+
+        foreach ([[SubscriptionStatus::Closing, null], [SubscriptionStatus::Erased, now()]] as [$expected, $erasedAt]) {
+            $this->workspace->forceFill(['delete_after' => now()->addDay(), 'erased_at' => $erasedAt])->save();
+            $this->assertSame($expected, $this->workspace->status());
+
+            foreach (SubscriptionStatus::cases() as $status) {
+                $this->assertSame($status === $expected, Workspace::withStatus($status)->exists(), $status->value);
+            }
+
+            $this->assertFalse(Workspace::accessible()->exists());
+            $this->assertFalse(Workspace::dueWithin(7)->exists());
+        }
+    }
+
     public function test_payments_extend_the_current_period(): void
     {
         // Sisa masa coba tidak hilang.

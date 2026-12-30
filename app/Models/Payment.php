@@ -48,6 +48,11 @@ class Payment extends Model
         return $this->months === self::UPGRADE;
     }
 
+    public function receiptNumber(): string
+    {
+        return "{$this->paid_on->format('Ymd')}-{$this->workspace_id}-{$this->getKey()}";
+    }
+
     public function isOnline(): bool
     {
         return PaymentOrder::withoutGlobalScopes()->where('payment_id', $this->getKey())->exists();

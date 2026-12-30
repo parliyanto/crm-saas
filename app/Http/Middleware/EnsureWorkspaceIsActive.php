@@ -20,11 +20,12 @@ class EnsureWorkspaceIsActive
         $workspace = $this->current->get();
 
         if ($workspace?->isBlocked()) {
-            $checkout = $workspace->isSuspended() ? null : Checkout::make();
+            $closed = $workspace->isSuspended() || $workspace->isBeingDeleted();
+            $checkout = $closed ? null : Checkout::make();
 
             abort(response()->view('workspaces.blocked', [
                 'workspace' => $workspace,
-                'plans' => $workspace->isSuspended() ? collect() : Plan::offered()->get(),
+                'plans' => $closed ? collect() : Plan::offered()->get(),
                 'checkout' => $checkout,
                 'openOrder' => $checkout?->openOrder($workspace),
                 'isAdmin' => $request->user()->roleIn($workspace) === Role::Admin,

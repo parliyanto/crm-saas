@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\Role;
 use App\Enums\StageType;
 use App\Enums\TicketPriority;
+use App\Models\Concerns\CanBeErased;
 use App\Models\Concerns\HasSubscription;
 use App\Support\CurrentWorkspace;
 use App\Support\LocalTime;
@@ -19,7 +20,7 @@ use Illuminate\Support\Str;
 class Workspace extends Model
 {
     /** @use HasFactory<WorkspaceFactory> */
-    use HasFactory, HasSubscription;
+    use CanBeErased, HasFactory, HasSubscription;
 
     public const DEFAULT_STAGES = [
         ['Prospek Baru', StageType::Open, 10],
@@ -34,14 +35,14 @@ class Workspace extends Model
         'name', 'address', 'phone', 'email', 'tax_id', 'quote_tax_rate', 'quote_terms', 'payment_instructions',
     ];
 
-    protected $attributes = ['quote_tax_rate' => 0, 'suspended_at' => null, 'plan_id' => null, 'active_until' => null, 'billing_notice' => null, 'ticket_hours' => null, 'discount_limit' => null, 'approve_off_catalog' => false];
+    protected $attributes = ['quote_tax_rate' => 0, 'suspended_at' => null, 'plan_id' => null, 'active_until' => null, 'billing_notice' => null, 'ticket_hours' => null, 'discount_limit' => null, 'approve_off_catalog' => false, 'delete_after' => null, 'deletion_requested_by' => null, 'erased_at' => null, 'guide_hidden_at' => null];
 
     // Catatan pemilik jangan sampai terkirim ke browser pelanggan.
-    protected $hidden = ['suspension_note'];
+    protected $hidden = ['suspension_note', 'deletion_requested_by'];
 
     protected function casts(): array
     {
-        return ['quote_tax_rate' => 'decimal:2', 'suspended_at' => 'datetime', 'active_until' => 'immutable_date', 'ticket_hours' => 'array', 'discount_limit' => 'decimal:2', 'approve_off_catalog' => 'boolean'];
+        return ['quote_tax_rate' => 'decimal:2', 'suspended_at' => 'datetime', 'active_until' => 'immutable_date', 'ticket_hours' => 'array', 'discount_limit' => 'decimal:2', 'approve_off_catalog' => 'boolean', 'delete_after' => 'datetime', 'erased_at' => 'datetime', 'guide_hidden_at' => 'datetime'];
     }
 
     protected static function booted(): void

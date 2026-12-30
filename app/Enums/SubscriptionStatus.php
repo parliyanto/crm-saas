@@ -13,6 +13,8 @@ enum SubscriptionStatus: string implements HasColor, HasLabel
     case Expired = 'expired';
     case Unlimited = 'unlimited';
     case Suspended = 'suspended';
+    case Closing = 'closing';
+    case Erased = 'erased';
 
     public function getLabel(): string
     {
@@ -23,6 +25,8 @@ enum SubscriptionStatus: string implements HasColor, HasLabel
             self::Expired => 'Berakhir',
             self::Unlimited => 'Tanpa batas',
             self::Suspended => 'Dinonaktifkan',
+            self::Closing => 'Menunggu dihapus',
+            self::Erased => 'Sudah dihapus',
         };
     }
 
@@ -32,13 +36,13 @@ enum SubscriptionStatus: string implements HasColor, HasLabel
             self::Trial => 'info',
             self::Active => 'success',
             self::Grace => 'warning',
-            self::Expired, self::Suspended => 'danger',
-            self::Unlimited => 'gray',
+            self::Expired, self::Suspended, self::Closing => 'danger',
+            self::Unlimited, self::Erased => 'gray',
         };
     }
 
     public function isBlocked(): bool
     {
-        return $this === self::Expired || $this === self::Suspended;
+        return in_array($this, [self::Expired, self::Suspended, self::Closing, self::Erased], true);
     }
 }

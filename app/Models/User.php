@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class User extends Authenticatable implements FilamentUser, HasAppAuthentication, HasAppAuthenticationRecovery, HasTenants, MustVerifyEmail
 {
@@ -102,6 +103,31 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
             ->where('user_id', $this->getKey())
             ->toBase()
             ->update(['last_active_at' => now()]);
+    }
+
+    /** Alasan akun ini belum bisa dihapus pemiliknya, atau null. */
+    public function deletionObstacle(): ?string
+    {
+        if ($this->is_platform_owner) {
+            return 'Akun pemilik CRM tidak bisa dihapus dari sini.';
+        }
+
+        $names = $this->workspaces()->pluck('workspaces.name');
+
+        return $names->isEmpty()
+            ? null
+            : 'Anda masih menjadi anggota '.$names->join(', ', ' dan ').'. Minta adminnya mengeluarkan Anda dulu, supaya data yang Anda pegang dialihkan ke rekan lain. Kalau Anda satu-satunya admin, hapus dulu perusahaannya di Profil perusahaan; akun Anda bisa dihapus setelah masa tunggunya selesai.';
+    }
+
+    public function eraseAccount(): void
+    {
+        DB::transaction(function (): void {
+            DB::table('sessions')->where('user_id', $this->getKey())->delete();
+            DB::table('password_reset_tokens')->where('email', $this->email)->delete();
+            Invitation::withoutGlobalScopes()->where('email', $this->email)->delete();
+            $this->notifications()->delete();
+            $this->delete();
+        });
     }
 
     public function canAccessPanel(Panel $panel): bool

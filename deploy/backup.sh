@@ -21,6 +21,19 @@ if command -v rclone > /dev/null && rclone listremotes | grep -qx 'cadangan:'; t
     if [ -d "$berkas" ]; then
         rclone copy "$berkas" cadangan:crm-chat
     fi
+
+    # Perusahaan yang sudah dihapus (ditulis crm:erase). Barisnya baru dibuang kalau salinannya sudah hilang.
+    daftar=/var/www/crm/storage/app/private/chat-dihapus.txt
+    if [ -s "$daftar" ]; then
+        # Kalau daftar ini gagal diambil, skrip berhenti dan dicoba lagi besok.
+        salinan=$(rclone lsf --dirs-only cadangan:crm-chat)
+        while IFS= read -r id || [ -n "$id" ]; do
+            if [[ $id =~ ^[0-9]+$ ]] && grep -qx "$id/" <<< "$salinan"; then
+                rclone purge "cadangan:crm-chat/$id"
+            fi
+        done < "$daftar"
+        : > "$daftar"
+    fi
 fi
 
 find "$dir" -name 'crm-*.dump*' -mtime +14 -delete

@@ -99,17 +99,17 @@ class WorkspaceResource extends Resource
                             ->where('last_active_at', '>=', now()->subDays(self::IDLE_DAYS)))),
             ])
             ->recordActions([
-                SubscriptionActions::pay(),
+                SubscriptionActions::pay()->hidden(fn (Workspace $record): bool => $record->isBeingDeleted()),
                 ActionGroup::make([
                     self::detailAction(),
                     SubscriptionActions::upgrade(),
-                    SubscriptionActions::adjust(),
+                    SubscriptionActions::adjust()->hidden(fn (Workspace $record): bool => $record->isBeingDeleted()),
                     Action::make('suspend')
                         ->label('Nonaktifkan')
                         ->icon(Heroicon::OutlinedNoSymbol)
                         ->color('danger')
                         ->authorize('suspend')
-                        ->hidden(fn (Workspace $record): bool => $record->isSuspended())
+                        ->hidden(fn (Workspace $record): bool => $record->isSuspended() || $record->isBeingDeleted())
                         ->requiresConfirmation()
                         ->modalHeading(fn (Workspace $record): string => "Nonaktifkan {$record->name}?")
                         ->modalDescription('Semua anggotanya langsung tidak bisa membuka CRM, dan tautan penawaran yang sudah dikirim ke pelanggan mereka ikut mati. Datanya tetap tersimpan dan bisa diaktifkan lagi.')
@@ -131,7 +131,7 @@ class WorkspaceResource extends Resource
                         ->icon(Heroicon::OutlinedCheckCircle)
                         ->color('success')
                         ->authorize('suspend')
-                        ->visible(fn (Workspace $record): bool => $record->isSuspended())
+                        ->visible(fn (Workspace $record): bool => $record->isSuspended() && ! $record->isBeingDeleted())
                         ->requiresConfirmation()
                         ->modalHeading(fn (Workspace $record): string => "Aktifkan lagi {$record->name}?")
                         ->modalDescription('Anggotanya bisa masuk lagi, dan tautan penawarannya kembali berlaku.')
@@ -167,6 +167,11 @@ class WorkspaceResource extends Resource
                     TextEntry::make('status')->state(fn (Workspace $record): SubscriptionStatus => $record->status())->badge(),
                     TextEntry::make('plan.name')->label('Paket')->placeholder('–'),
                     TextEntry::make('active_until')->label('Berlaku sampai')->date('j M Y', 'UTC')->placeholder('Tanpa batas waktu'),
+                    TextEntry::make('delete_after')
+                        ->label(fn (Workspace $record): string => $record->isErased() ? 'Sudah dihapus, diminta oleh' : 'Akan dihapus, diminta oleh')
+                        ->state(fn (Workspace $record): string => $record->deletion_requested_by.', '.($record->erased_at ?? $record->delete_after)->timezone(config('crm.timezone'))->translatedFormat('j M Y'))
+                        ->columnSpanFull()
+                        ->visible(fn (Workspace $record): bool => $record->isBeingDeleted()),
                     TextEntry::make('suspended_at')
                         ->label('Dinonaktifkan')
                         ->dateTime('j M Y, H.i')

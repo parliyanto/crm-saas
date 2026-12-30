@@ -71,6 +71,7 @@ class Checkout
     {
         return match (true) {
             $workspace->isSuspended() => 'Akses perusahaan sedang dinonaktifkan.',
+            $workspace->isBeingDeleted() => 'Perusahaan ini menunggu dihapus.',
             ! $plan->is_active, $plan->price < 1 => 'Paket ini tidak ditawarkan.',
             $plan->max_users !== null && $workspace->users()->count() > $plan->max_users => "Tim Anda lebih dari {$plan->max_users} orang.",
             default => null,
@@ -245,6 +246,8 @@ class Checkout
 
         if ($workspace->isSuspended()) {
             $this->flag($order, 'Sudah dibayar dan berlaku, tetapi perusahaan ini masih dinonaktifkan.');
+        } elseif ($workspace->isBeingDeleted()) {
+            $this->flag($order, 'Sudah dibayar, tetapi perusahaan ini menunggu dihapus. Hubungi adminnya.');
         }
 
         Notification::send($workspace->billingContacts(), new PaymentReceived(

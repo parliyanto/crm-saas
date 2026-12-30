@@ -7,6 +7,7 @@ use App\Http\Controllers\InviteLinkController;
 use App\Http\Controllers\PublicInvoiceController;
 use App\Http\Controllers\PublicQuoteController;
 use App\Http\Controllers\SiteController;
+use App\Http\Controllers\WorkspaceDataController;
 use Filament\Http\Middleware\Authenticate;
 use Illuminate\Support\Facades\Route;
 
@@ -38,3 +39,7 @@ Route::middleware(['panel:app', Authenticate::class, 'throttle:30,1'])->prefix('
     Route::get('/{order}/contoh', [BillingController::class, 'demo'])->name('billing.demo');
     Route::post('/{order}/contoh', [BillingController::class, 'payDemo']);
 });
+
+Route::post('/batal-hapus/{workspace}', [WorkspaceDataController::class, 'keep'])
+    ->middleware(['panel:app', Authenticate::class, 'throttle:30,1'])
+    ->name('workspaces.keep');

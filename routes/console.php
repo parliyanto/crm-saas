@@ -24,5 +24,8 @@ Schedule::command('crm:broadcast')->everyMinute()->withoutOverlapping(10)->runIn
 // Laravel tidak pernah membuang isi cache yang kedaluwarsa dari database, jadi tabelnya terus membesar.
 Schedule::command('crm:prune-cache')->dailyAt('03:30')->timezone(config('crm.timezone'));
 
+// Sesudah cadangan malam, dan diulang tiap malam sampai berhasil.
+Schedule::command('crm:erase')->dailyAt('03:00')->timezone(config('crm.timezone'))->withoutOverlapping(60);
+
 // Dibaca crm:check.
 Schedule::call(fn () => Cache::forever(CheckRelease::HEARTBEAT, now()->timestamp))->everyMinute()->name('heartbeat');

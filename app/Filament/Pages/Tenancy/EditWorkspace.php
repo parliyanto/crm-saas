@@ -2,17 +2,53 @@
 
 namespace App\Filament\Pages\Tenancy;
 
+use App\Support\Legal;
+use Closure;
+use Filament\Actions\Action;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Pages\Tenancy\EditTenantProfile;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
 
 class EditWorkspace extends EditTenantProfile
 {
     public static function getLabel(): string
     {
         return 'Profil perusahaan';
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('download')
+                ->label('Unduh semua data')
+                ->icon(Heroicon::OutlinedArrowDownTray)
+                ->color('gray')
+                ->url(fn (): string => Filament::getPanel('app')->route('data.download', ['tenant' => $this->tenant])),
+            Action::make('erase')
+                ->label('Hapus perusahaan')
+                ->icon(Heroicon::OutlinedTrash)
+                ->color('danger')
+                ->outlined()
+                ->authorize('update', $this->tenant)
+                ->modalHeading(fn (): string => "Hapus {$this->tenant->name}?")
+                ->modalDescription('Semua anggota langsung kehilangan akses, dan tautan penawaran, tagihan, serta formulir ikut mati. Setelah '.Legal::DELETION_DAYS.' hari, semua datanya dihapus permanen. Sebelum itu, admin masih bisa membatalkan. Sisa masa langganan tidak dikembalikan. Unduh datanya dulu kalau masih diperlukan.')
+                ->modalSubmitActionLabel('Hapus perusahaan')
+                ->schema([
+                    TextInput::make('confirmation')
+                        ->label(fn (): string => "Ketik nama perusahaan: {$this->tenant->name}")
+                        ->required()
+                        ->rule(fn (): Closure => fn (string $attribute, mixed $value, Closure $fail) => mb_strtolower(trim((string) $value)) === mb_strtolower(trim($this->tenant->name)) ?: $fail('Namanya tidak sama.')),
+                    TextInput::make('current')->label('Kata sandi Anda')->password()->currentPassword()->required(),
+                ])
+                ->action(function (): void {
+                    $this->tenant->requestDeletion(auth()->user());
+                    $this->redirect(Filament::getPanel('app')->getUrl($this->tenant));
+                }),
+        ];
     }
 
     public function form(Schema $schema): Schema

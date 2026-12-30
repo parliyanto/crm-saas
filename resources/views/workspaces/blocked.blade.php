@@ -5,7 +5,21 @@
     $what = $workspace->plan_id ? 'Langganan' : 'Masa coba';
 @endphp
 <x-card-page title="Akses ditutup">
-    @if ($suspended)
+    @if ($workspace->isErased())
+        <h1>{{ $workspace->name }} sudah dihapus</h1>
+        <p>Datanya tidak bisa dikembalikan.</p>
+    @elseif ($workspace->isBeingDeleted())
+        <h1>{{ $workspace->name }} akan dihapus</h1>
+        <p>Semua datanya dihapus permanen pada {{ $workspace->delete_after->timezone(config('crm.timezone'))->translatedFormat('j F Y') }}, atas permintaan {{ $workspace->deletion_requested_by }}.</p>
+        @if ($isAdmin)
+            <form method="post" action="{{ route('workspaces.keep', $workspace) }}">
+                @csrf
+                <button>Batalkan penghapusan</button>
+            </form>
+        @else
+            <p>Hanya admin perusahaan yang bisa membatalkannya.</p>
+        @endif
+    @elseif ($suspended)
         <h1>Akses {{ $workspace->name }} sedang dinonaktifkan</h1>
         <p>Data perusahaan tetap tersimpan. Untuk mengaktifkannya lagi, hubungi {{ config('crm.support_contact') ?: 'penyedia '.config('app.name') }}.</p>
     @else
