@@ -5,7 +5,9 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToWorkspace;
 use App\Support\WhatsApp\DemoGraph;
 use App\Support\WhatsApp\Graph;
+use App\Support\WhatsApp\GraphError;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 /** Sambungan ke WhatsApp Cloud API milik satu perusahaan, memakai app Meta mereka sendiri. */
@@ -58,6 +60,16 @@ class WhatsAppConnection extends Model
     public function api(): Graph
     {
         return $this->isDemo() ? new DemoGraph($this) : new Graph($this);
+    }
+
+    /** Disimpan sejam. Null kalau tanpa batas atau tidak diketahui. */
+    public function messagingLimit(): ?int
+    {
+        try {
+            return Cache::remember("whatsapp-limit:{$this->getKey()}:{$this->phone_number_id}", 3600, fn (): array => ['limit' => $this->api()->messagingLimit()])['limit'];
+        } catch (GraphError) {
+            return null;
+        }
     }
 
     public function webhookUrl(): string

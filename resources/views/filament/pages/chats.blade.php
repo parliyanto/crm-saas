@@ -131,6 +131,7 @@
                                 {{ $selected->contact?->owner?->name ?? 'Belum ada yang menangani' }}
                                 @if ($contactUrl) · <a href="{{ $contactUrl }}">Buka kontak</a> @endif
                             </div>
+                            @if ($optOut) <div class="ch-small">Tidak mau dikirimi broadcast. {{ $optOut->explanation() }}</div> @endif
                             @foreach ($tickets as ['ticket' => $ticket, 'url' => $url])
                                 <div class="ch-small">
                                     Tiket <a href="{{ $url }}">{{ $ticket->code() }} {{ $ticket->subject }}</a> · {{ $ticket->status->getLabel() }}@if ($ticket->isOverdue()), <span class="ch-wait">terlambat</span>@endif
@@ -184,7 +185,7 @@
                                     @if ($message->error) <div class="ch-error">{{ $message->error }}</div> @endif
 
                                     <div class="ch-meta">
-                                        @unless ($message->isIncoming()) {{ $message->user?->name ?? 'Mantan anggota' }} · @endunless
+                                        @unless ($message->isIncoming()) {{ $message->broadcastRecipient ? "Broadcast {$message->broadcastRecipient->broadcast->name}" : ($message->user?->name ?? 'Mantan anggota') }} · @endunless
                                         {{ $local($message->sent_at)->format('H.i') }}
                                         @unless ($message->isIncoming()) · {{ $message->status->getLabel() }} @endunless
                                     </div>

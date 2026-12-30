@@ -18,6 +18,9 @@ Schedule::command('crm:check-payments')->everyTenMinutes()->withoutOverlapping(3
 // Hanya di jam kerja, supaya pemberitahuannya tidak datang tengah malam.
 Schedule::command('crm:automate')->timezone(config('crm.timezone'))->hourly()->between('8:00', '20:00')->withoutOverlapping(30);
 
+// Berjalan hampir semenit penuh kalau ada broadcast, jadi di latar belakang supaya tugas lain tidak menunggu.
+Schedule::command('crm:broadcast')->everyMinute()->withoutOverlapping(10)->runInBackground();
+
 // Laravel tidak pernah membuang isi cache yang kedaluwarsa dari database, jadi tabelnya terus membesar.
 Schedule::command('crm:prune-cache')->dailyAt('03:30')->timezone(config('crm.timezone'));
 

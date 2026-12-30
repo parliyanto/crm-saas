@@ -6,6 +6,7 @@ use App\Enums\MessageStatus;
 use App\Models\Concerns\BelongsToWorkspace;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class ChatMessage extends Model
 {
@@ -46,6 +47,12 @@ class ChatMessage extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** Terisi kalau pesan ini bagian dari broadcast. */
+    public function broadcastRecipient(): HasOne
+    {
+        return $this->hasOne(BroadcastRecipient::class);
     }
 
     public function isIncoming(): bool

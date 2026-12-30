@@ -7,6 +7,7 @@ use App\Filament\Resources\Deals\DealResource;
 use App\Filament\Resources\QuickReplies\QuickReplyResource;
 use App\Filament\Resources\Tickets\TicketResource;
 use App\Filament\Support\Fields;
+use App\Models\BroadcastOptOut;
 use App\Models\Chat;
 use App\Models\Deal;
 use App\Models\Pipeline;
@@ -367,7 +368,7 @@ class Chats extends Page
     {
         $connection = WhatsAppConnection::current();
         $selected = $this->selected();
-        $messages = $selected?->messages()->with('user')->orderByDesc('sent_at')->orderByDesc('id')->limit($this->limit + 1)->get() ?? collect();
+        $messages = $selected?->messages()->with(['user', 'broadcastRecipient.broadcast'])->orderByDesc('sent_at')->orderByDesc('id')->limit($this->limit + 1)->get() ?? collect();
 
         return [
             'connection' => $connection,
@@ -381,6 +382,7 @@ class Chats extends Page
                 ->limit(self::CHATS)
                 ->get(),
             'selected' => $selected,
+            'optOut' => BroadcastOptOut::for($selected?->phone()),
             'quickRepliesUrl' => QuickReplyResource::canAccess() ? QuickReplyResource::getUrl() : null,
             'hasOlder' => $messages->count() > $this->limit,
             'days' => $messages->take($this->limit)->reverse()->groupBy(fn ($message): string => $message->sent_at->timezone(config('crm.timezone'))->toDateString()),

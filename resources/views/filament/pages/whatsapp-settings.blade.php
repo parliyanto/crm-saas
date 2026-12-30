@@ -66,7 +66,7 @@
                             </div>
                         @endforeach
                     </li>
-                    <li>Di daftar webhook fields, aktifkan <b>messages</b>.</li>
+                    <li>Di daftar webhook fields, aktifkan <b>messages</b> dan <b>user_preferences</b>. Yang kedua memberi tahu CRM kalau pelanggan mematikan pesan promosi, supaya tidak dikirimi broadcast lagi.</li>
                     <li>Kirim pesan ke nomor perusahaan dari HP lain. Pesannya harus muncul di menu Chat WhatsApp.</li>
                 </ol>
             </section>

@@ -196,6 +196,11 @@ class Workspace extends Model
         return $this->hasMany(Ticket::class);
     }
 
+    public function broadcasts(): HasMany
+    {
+        return $this->hasMany(Broadcast::class);
+    }
+
     public function chats(): HasMany
     {
         return $this->hasMany(Chat::class);

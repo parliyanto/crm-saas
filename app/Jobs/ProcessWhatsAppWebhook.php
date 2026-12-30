@@ -30,10 +30,15 @@ class ProcessWhatsAppWebhook implements ShouldQueue
 
             foreach (collect($this->payload['entry'] ?? [])->pluck('changes')->flatten(1) as $change) {
                 // Satu app Meta bisa punya beberapa nomor; yang lain bukan urusan sambungan ini.
-                if (($change['field'] ?? null) === 'messages'
-                    && (string) data_get($change, 'value.metadata.phone_number_id') === $connection->phone_number_id) {
-                    $isComplete = $inbox->receive($change['value']) && $isComplete;
+                if ((string) data_get($change, 'value.metadata.phone_number_id') !== $connection->phone_number_id) {
+                    continue;
                 }
+
+                match ($change['field'] ?? null) {
+                    'messages' => $isComplete = $inbox->receive($change['value']) && $isComplete,
+                    'user_preferences' => $inbox->preferences($change['value']),
+                    default => null,
+                };
             }
 
             return $isComplete;

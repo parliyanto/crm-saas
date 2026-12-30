@@ -172,6 +172,23 @@ Mencoba di laptop: Pengaturan > WhatsApp > "Coba dengan nomor contoh". Menerima 
 - Penawaran dikirim sebagai PDF langsung dari nomor perusahaan kalau chat-nya masih dalam 24 jam. Selain itu, WhatsApp di perangkat yang dibuka dan hanya tautannya yang terkirim.
 - Perusahaan yang aksesnya tertutup tetap menerima pesan, supaya tidak ada yang hilang setelah membayar.
 
+## Broadcast WhatsApp
+
+Pelanggan > Broadcast, khusus manajer dan admin. Satu template yang sudah disetujui Meta dikirim ke banyak kontak sekaligus, langsung atau dijadwalkan sampai 90 hari ke depan.
+
+- Penerima dipilih menurut tag, tahap deal, sumber, atau penanggung jawab. Untuk memilih sendiri, centang kontaknya di halaman Kontak, tekan "Beri tag", lalu pakai tag itu.
+- Isian template bisa berupa nama kontak, perusahaannya, penanggung jawabnya, atau teks yang sama untuk semua, dengan pengganti kalau datanya kosong.
+- Yang dilewati otomatis: tanpa nomor yang lengkap, nomor dobel, yang tidak mau dikirimi, dan yang baru dikirimi broadcast (bawaannya 7 hari).
+- Daftar penerimanya dikunci saat dibuat, paling banyak 10.000 orang. Kontak yang masuk setelahnya tidak ikut.
+- **Berhenti menerima**: pelanggan membalas "berhenti" atau "stop", mematikan pesan promosi di WhatsApp-nya, atau dicatat tim di halaman kontak. Berlaku untuk nomornya, jadi tetap diingat walau kontaknya dihapus atau diimpor ulang. Chat biasa tidak terpengaruh.
+- Meta membatasi jumlah pelanggan per 24 jam (nomor baru: 250). Kalau penerimanya lebih banyak, sisanya dilanjutkan otomatis besoknya.
+- Kalau ada masalah akun, pembayaran, atau template, broadcast berhenti dan pembuatnya mendapat lonceng. Setelah dibereskan, tekan "Lanjutkan" atau "Kirim ulang yang gagal".
+- Pesan yang nasibnya tidak jelas (WhatsApp tidak menjawab, atau server mati di tengah pengiriman) tidak dikirim ulang, supaya pelanggan tidak menerimanya dua kali.
+- Kalau server mati dan waktu kirimnya lewat lebih dari 3 jam, broadcast menunggu "Lanjutkan" dan tidak terkirim sendiri.
+- Dikirim oleh scheduler satu per satu, bergiliran antar perusahaan. Kecepatannya tergantung jawaban Meta; kalau satu pesan butuh 0,3 detik, 1.000 pesan selesai dalam sekitar 6 menit.
+- Biayanya ditagih Meta ke perusahaan pengirim. Meta mewajibkan penerima sudah setuju dihubungi, jadi pembuatnya harus mencentang pernyataan itu.
+- Di Meta, aktifkan juga webhook field `user_preferences`. Dengan nomor contoh, hasilnya tiruan.
+
 ## Tiket layanan pelanggan
 
 Pelanggan > Tiket. Setiap keluhan atau permintaan pelanggan menjadi satu tiket bernomor (T-1, T-2, dan seterusnya) dengan prioritas, penanggung jawab, dan batas waktu. Dibuat dari menu Tiket, halaman kontak, atau tombol "Buat tiket" di chat WhatsApp.

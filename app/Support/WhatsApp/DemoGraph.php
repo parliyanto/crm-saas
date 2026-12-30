@@ -27,9 +27,20 @@ class DemoGraph extends Graph
         return 'demo.'.Str::ulid();
     }
 
+    public function messagingLimit(): ?int
+    {
+        return 250;
+    }
+
     public function templates(): array
     {
         return [
+            [
+                'name' => 'promo_akhir_bulan', 'language' => 'id', 'status' => 'APPROVED', 'category' => 'MARKETING',
+                'components' => [
+                    ['type' => 'BODY', 'text' => "Halo {{1}}, sampai akhir bulan ini ada {{2}} untuk semua pesanan. Balas pesan ini kalau mau pesan.\n\nBalas BERHENTI kalau tidak ingin menerima promo lagi."],
+                ],
+            ],
             [
                 'name' => 'tindak_lanjut', 'language' => 'id', 'status' => 'APPROVED', 'category' => 'MARKETING',
                 'components' => [['type' => 'BODY', 'text' => 'Halo {{1}}, kami ingin menanyakan kembali soal {{2}}. Apakah masih berminat? Terima kasih.']],

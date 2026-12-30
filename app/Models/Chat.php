@@ -85,9 +85,9 @@ class Chat extends Model
     /** Pesan pelanggan sejak balasan terakhir tim, untuk mengisi tiket baru. */
     public function unansweredText(): string
     {
-        $lastReply = $this->messages()->where('status', '!=', MessageStatus::Received)->max('id') ?? 0;
+        $lastReply = $this->messages()->where('status', '!=', MessageStatus::Received)->whereDoesntHave('broadcastRecipient')->max('id') ?? 0;
 
-        return $this->messages()->where('id', '>', $lastReply)->whereNotNull('body')->orderBy('id')->pluck('body')->join("\n");
+        return $this->messages()->where('id', '>', $lastReply)->where('status', MessageStatus::Received)->whereNotNull('body')->orderBy('id')->pluck('body')->join("\n");
     }
 
     public function isWindowOpen(): bool
@@ -110,6 +110,19 @@ class Chat extends Model
         return $phone && str_starts_with($phone, '+')
             ? self::firstOrCreate(['wa_id' => substr($phone, 1)], ['contact_id' => $contact->getKey()])
             : null;
+    }
+
+    /** Chat dengan nomor ini, atau yang baru untuk $contact. */
+    public static function forPhone(string $phone, Contact $contact): self
+    {
+        $chat = self::firstOrCreate(['wa_id' => ltrim($phone, '+')], ['contact_id' => $contact->getKey()]);
+
+        // Kontak lamanya sudah dihapus.
+        if (! $chat->contact) {
+            $chat->contact()->associate($contact)->save();
+        }
+
+        return $chat;
     }
 
     public static function latestFor(Contact $contact): ?self

@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Activity;
 use App\Models\AutomationRun;
+use App\Models\BroadcastRecipient;
 use App\Models\Chat;
 use App\Models\Contact;
 use App\Models\Deal;
@@ -20,7 +21,7 @@ class ContactMerger
     /** Yang riwayat perubahannya dicatat, jadi dipindah satu per satu. */
     private const RECORDED = [Deal::class, Quote::class, Invoice::class, Ticket::class];
 
-    private const OTHERS = [Activity::class, Chat::class, AutomationRun::class];
+    private const OTHERS = [Activity::class, Chat::class, AutomationRun::class, BroadcastRecipient::class];
 
     private const FILLABLE = ['job_title', 'phone', 'email', 'company_id', 'source', 'owner_id'];
 

@@ -62,6 +62,14 @@ class Graph
         ])['data'] ?? [];
     }
 
+    /** Batas pelanggan yang boleh dihubungi lebih dulu dalam 24 jam. Null kalau tanpa batas atau tidak diketahui. */
+    public function messagingLimit(): ?int
+    {
+        $tier = (string) ($this->get($this->connection->phone_number_id, ['fields' => 'whatsapp_business_manager_messaging_limit'])['whatsapp_business_manager_messaging_limit'] ?? '');
+
+        return preg_match('/^TIER_(\d+)(K?)$/', $tier, $match) ? (int) $match[1] * ($match[2] === 'K' ? 1000 : 1) : null;
+    }
+
     /** @return string ID berkas, berlaku 30 hari */
     public function upload(string $path, string $mime, string $name): string
     {
@@ -120,8 +128,13 @@ class Graph
     {
         try {
             $response = $request();
-        } catch (ConnectionException) {
-            throw $noAnswer ? $noAnswer() : GraphError::noAnswer();
+        } catch (ConnectionException $exception) {
+            throw match (true) {
+                $noAnswer !== null => $noAnswer(),
+                // 6: alamatnya tidak ketemu, 7: tidak tersambung. Selain itu pesannya bisa saja sudah sampai.
+                (bool) preg_match('/cURL error [67]:/', $exception->getMessage()) => GraphError::unreachable(),
+                default => GraphError::noAnswer(),
+            };
         }
 
         if ($response->successful()) {

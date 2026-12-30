@@ -8,8 +8,12 @@ use App\Filament\Resources\Activities\RelationManagers\ActivitiesRelationManager
 use App\Filament\Resources\Tickets\RelationManagers\TicketsRelationManager;
 use App\Filament\Support\CustomFields;
 use App\Filament\Support\Fields;
+use App\Models\BroadcastOptOut;
 use App\Models\Contact;
+use App\Models\Tag;
+use App\Models\WhatsAppConnection;
 use BackedEnum;
+use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -17,6 +21,8 @@ use Filament\Actions\RestoreAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -26,6 +32,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use UnitEnum;
 
@@ -71,6 +78,19 @@ class ContactResource extends Resource
                     ->createOptionForm([
                         TextInput::make('name')->label('Nama tag')->required()->maxLength(50)->scopedUnique(),
                     ]),
+                Toggle::make('refuses_broadcast')
+                    ->label('Jangan kirimi broadcast WhatsApp')
+                    ->helperText(fn (?Contact $record): string => BroadcastOptOut::for($record?->phone)?->explanation() ?? 'Tetap bisa dihubungi lewat chat biasa.')
+                    ->visible(fn (): bool => WhatsAppConnection::current() !== null)
+                    // Disimpan per nomor telepon, bukan di kontaknya.
+                    ->afterStateHydrated(fn (Toggle $component, ?Contact $record) => $component->state(BroadcastOptOut::for($record?->phone) !== null))
+                    ->dehydrated(false)
+                    ->saveRelationshipsUsing(function (Contact $record, bool $state): void {
+                        if ($record->phone !== null) {
+                            $state ? BroadcastOptOut::add($record->phone, BroadcastOptOut::TEAM) : BroadcastOptOut::remove($record->phone);
+                        }
+                    })
+                    ->columnSpanFull(),
                 Textarea::make('notes')->label('Catatan')->rows(4)->maxLength(5000)->columnSpanFull(),
             ]),
             CustomFields::section(CustomFieldEntity::Contact),
@@ -111,7 +131,29 @@ class ContactResource extends Resource
                 RestoreAction::make(),
             ])
             ->toolbarActions([
-                BulkActionGroup::make([DeleteBulkAction::make()]),
+                BulkActionGroup::make([
+                    BulkAction::make('addTag')
+                        ->label('Beri tag')
+                        ->icon(Heroicon::OutlinedTag)
+                        ->modalHeading('Beri tag ke kontak yang dipilih')
+                        ->modalSubmitActionLabel('Simpan')
+                        ->modalWidth('md')
+                        ->schema([
+                            Select::make('tag')
+                                ->label('Tag')
+                                ->options(fn (): array => Tag::orderBy('name')->pluck('name', 'id')->all())
+                                ->searchable()
+                                ->required()
+                                ->createOptionForm([TextInput::make('name')->label('Nama tag')->required()->maxLength(50)->scopedUnique(Tag::class, 'name')])
+                                ->createOptionUsing(fn (array $data): int => Tag::create($data)->id),
+                        ])
+                        ->action(function (Collection $records, array $data): void {
+                            $records->each(fn (Contact $contact) => $contact->tags()->syncWithoutDetaching([$data['tag']]));
+                            Notification::make()->success()->title("{$records->count()} kontak diberi tag")->send();
+                        })
+                        ->deselectRecordsAfterCompletion(),
+                    DeleteBulkAction::make(),
+                ]),
             ])
             ->emptyStateHeading('Belum ada kontak')
             ->emptyStateDescription('Tambahkan prospek pertama Anda, misalnya dari chat WhatsApp yang masuk.');

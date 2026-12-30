@@ -2,9 +2,11 @@
 
 namespace App\Support\WhatsApp;
 
+use App\Models\BroadcastRecipient;
 use App\Models\Chat;
 use App\Models\Contact;
 use App\Models\WhatsAppConnection;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
 use LogicException;
 
@@ -53,6 +55,30 @@ class Demo
     {
         self::guard();
         self::receive($chat->wa_id, $chat->profile_name ?? $chat->name(), collect(self::REPLIES)->random());
+    }
+
+    /**
+     * Kabar pengiriman tiruan untuk broadcast: sebagian besar dibaca, ada yang gagal, dan ada yang membalas.
+     *
+     * @param  Collection<int, BroadcastRecipient>  $recipients
+     */
+    public static function answer(Collection $recipients): void
+    {
+        self::guard();
+
+        foreach ($recipients->load('message')->filter(fn (BroadcastRecipient $recipient): bool => $recipient->message !== null) as $recipient) {
+            $luck = $recipient->id % 10;
+            $status = ['id' => $recipient->message->wa_message_id, 'status' => match (true) {
+                $luck === 0 => 'failed',
+                $luck <= 3 => 'delivered',
+                default => 'read',
+            }];
+            app(Inbox::class)->receive(['statuses' => [$luck === 0 ? [...$status, 'errors' => [['code' => 131026]]] : $status]]);
+
+            if ($luck === 5) {
+                self::receive(ltrim($recipient->phone, '+'), $recipient->contact->name, 'Halo, saya tertarik. Bagaimana cara pesannya?');
+            }
+        }
     }
 
     private static function receive(string $phone, string $name, string $text): void

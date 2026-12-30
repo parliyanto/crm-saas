@@ -7,6 +7,7 @@ use App\Filament\Resources\Contacts\Pages\EditContact;
 use App\Filament\Resources\Contacts\Pages\FindDuplicateContacts;
 use App\Filament\Resources\Contacts\Pages\ListContacts;
 use App\Models\Activity;
+use App\Models\Broadcast;
 use App\Models\Chat;
 use App\Models\Company;
 use App\Models\Contact;
@@ -18,6 +19,7 @@ use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Support\Broadcasts\Audience;
 use App\Support\ContactMerger;
 use App\Support\DuplicateContacts;
 use DomainException;
@@ -100,6 +102,7 @@ class ContactMergeTest extends TestCase
         Ticket::factory()->create(['contact_id' => $duplicate->id, 'owner_id' => $this->sales->id]);
         Activity::factory()->create(['contact_id' => $duplicate->id, 'deal_id' => null, 'owner_id' => $this->sales->id]);
         Chat::create(['wa_id' => '6281999999999', 'contact_id' => $duplicate->id]);
+        Broadcast::schedule(['name' => 'Promo', 'template' => 'promo|id', 'body' => 'Halo', 'values' => []], new Audience([]));
         app()->instance('request', Request::create('/'));
 
         ContactMerger::merge($keep, Contact::whereKey($duplicate->id)->get());

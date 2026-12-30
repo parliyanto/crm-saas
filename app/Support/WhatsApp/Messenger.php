@@ -3,6 +3,8 @@
 namespace App\Support\WhatsApp;
 
 use App\Enums\MessageStatus;
+use App\Enums\RecipientStatus;
+use App\Models\BroadcastRecipient;
 use App\Models\Chat;
 use App\Models\ChatMessage;
 use App\Models\Contact;
@@ -51,6 +53,33 @@ class Messenger
     public function template(Chat $chat, Template $template, array $values, User $sender): ChatMessage
     {
         return $this->deliver($chat, ['type' => 'template', 'body' => $template->render($values)], fn (): array => $template->content($values), $sender);
+    }
+
+    /**
+     * Pesan massal. Bukan balasan untuk satu orang, jadi chat-nya tidak diambil alih, tidak naik ke atas daftar, dan tetap
+     * dianggap menunggu balasan kalau pelanggannya memang sedang menunggu.
+     *
+     * @param  array<string, string>  $values
+     */
+    public function broadcast(BroadcastRecipient $recipient, Template $template, array $values, ?int $senderId): void
+    {
+        $connection = WhatsAppConnection::current() ?? throw GraphError::notConnected();
+        $chat = Chat::forPhone($recipient->phone, $recipient->contact);
+        $id = $connection->api()->send($chat, $template->content($values));
+
+        DB::transaction(function () use ($recipient, $chat, $template, $values, $senderId, $id): void {
+            $message = $chat->messages()->create([
+                'type' => 'template',
+                'body' => $template->render($values),
+                'wa_message_id' => $id,
+                'user_id' => $senderId,
+                'status' => MessageStatus::Sent,
+                'sent_at' => now(),
+            ]);
+            $recipient->update(['status' => RecipientStatus::Sent, 'chat_message_id' => $message->getKey(), 'sent_at' => now()]);
+            $chat->preview ??= Str::limit(Str::squish($message->body), 120);
+            $chat->save();
+        });
     }
 
     /** Sales yang menangani chat baru menjadi penanggung jawab kontaknya. */
