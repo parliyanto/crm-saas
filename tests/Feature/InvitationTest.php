@@ -76,6 +76,7 @@ class InvitationTest extends TestCase
                 'email' => 'palsu@contoh.test', // diubah paksa dari browser
                 'password' => 'rahasia-sekali',
                 'passwordConfirmation' => 'rahasia-sekali',
+                'terms' => true,
             ])
             ->call('register')
             ->assertHasNoFormErrors();
@@ -270,7 +271,7 @@ class InvitationTest extends TestCase
         Filament::setCurrentPanel('app');
         Livewire::test(Register::class)
             ->assertSee('Bergabung ke Maju Jaya')
-            ->fillForm(['name' => 'Orang Baru', 'email' => 'baru@contoh.test', 'password' => 'rahasia-sekali', 'passwordConfirmation' => 'rahasia-sekali'])
+            ->fillForm(['name' => 'Orang Baru', 'email' => 'baru@contoh.test', 'password' => 'rahasia-sekali', 'passwordConfirmation' => 'rahasia-sekali', 'terms' => true])
             ->call('register')
             ->assertHasNoFormErrors();
 

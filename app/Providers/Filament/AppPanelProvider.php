@@ -56,6 +56,7 @@ class AppPanelProvider extends PanelProvider
             ->tenantRegistration(RegisterWorkspace::class)
             ->tenantProfile(EditWorkspace::class)
             ->tenantMiddleware([EnsureWorkspaceIsActive::class, RecordMemberActivity::class], isPersistent: true)
+            ->renderHook(PanelsRenderHook::SIMPLE_PAGE_END, fn (): View => view('site.auth-links'))
             ->renderHook(PanelsRenderHook::CONTENT_START, fn (): View => view('billing.banner'))
             ->tenantMenuItems([
                 Action::make('invite-members')
@@ -70,6 +71,12 @@ class AppPanelProvider extends PanelProvider
                     ->icon(Heroicon::OutlinedBuildingOffice2)
                     ->url(fn (): string => Filament::getPanel('owner')->getUrl())
                     ->visible(fn (): bool => auth()->user()->is_platform_owner),
+            ])
+            ->userMenuItems([
+                Action::make('help')
+                    ->label('Bantuan')
+                    ->icon(Heroicon::OutlinedQuestionMarkCircle)
+                    ->url(fn (): string => route('help'), shouldOpenInNewTab: true),
             ])
             ->navigationGroups([
                 NavigationGroup::make('Penjualan'),

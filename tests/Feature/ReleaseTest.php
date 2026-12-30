@@ -217,6 +217,7 @@ class ReleaseTest extends TestCase
             'app.debug' => false, 'app.url' => 'https://crm.test', 'session.secure' => true,
             'mail.default' => 'smtp', 'mail.from.address' => 'halo@crm.test', 'queue.default' => 'database',
             'crm.verify_email' => true, 'crm.payment_info' => 'Transfer', 'crm.support_contact' => 'WA',
+            'crm.business' => ['name' => 'PT Contoh', 'address' => 'Jakarta', 'email' => 'halo@crm.test'],
         ]);
 
         // Tes biasanya memakai SQLite, jadi hanya baris database yang boleh tersisa.

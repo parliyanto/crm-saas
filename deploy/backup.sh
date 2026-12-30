@@ -13,6 +13,8 @@ mv "$file.sebagian" "$file"
 
 if command -v rclone > /dev/null && rclone listremotes | grep -qx 'cadangan:'; then
     rclone copy "$file" cadangan:crm
+    # Kebijakan privasi menjanjikan data yang dihapus tidak tinggal di salinan lebih dari 30 hari.
+    rclone delete --min-age 30d --include 'crm-*.dump' cadangan:crm
 
     # Foto dan dokumen dari chat WhatsApp. Hanya yang baru yang dikirim.
     berkas=/var/www/crm/storage/app/private/chat

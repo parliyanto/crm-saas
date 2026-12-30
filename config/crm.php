@@ -22,6 +22,13 @@ return [
     // Tampil di halaman perusahaan yang dinonaktifkan. Contoh: "WhatsApp 0812-3456-7890".
     'support_contact' => env('CRM_SUPPORT_CONTACT'),
 
+    // Pihak yang menjual CRM ini. Tampil di halaman depan, ketentuan layanan, dan kebijakan privasi.
+    'business' => [
+        'name' => env('CRM_BUSINESS_NAME'),
+        'address' => env('CRM_BUSINESS_ADDRESS'),
+        'email' => env('CRM_BUSINESS_EMAIL'),
+    ],
+
     // Panggilan API per menit untuk satu kunci.
     'api_per_minute' => (int) env('CRM_API_PER_MINUTE', 120),
 

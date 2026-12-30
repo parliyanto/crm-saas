@@ -6,8 +6,11 @@ use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\InviteLinkController;
 use App\Models\Invitation;
 use App\Models\InviteLink;
+use App\Support\Legal;
 use Filament\Auth\Pages\Register as BaseRegister;
+use Filament\Forms\Components\Checkbox;
 use Filament\Schemas\Components\Component;
+use Filament\Schemas\Schema;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\HtmlString;
@@ -41,6 +44,19 @@ class Register extends BaseRegister
         return parent::getSubheading();
     }
 
+    public function form(Schema $schema): Schema
+    {
+        $link = fn (string $route, string $text): string => '<a class="fi-link" style="text-decoration: underline" href="'.e(route($route)).'" target="_blank">'.$text.'</a>';
+
+        return parent::form($schema)->components([
+            ...parent::form($schema)->getComponents(withHidden: true),
+            Checkbox::make('terms')
+                ->label(new HtmlString('Saya menyetujui '.$link('terms', 'Ketentuan layanan').' dan sudah membaca '.$link('privacy', 'Kebijakan privasi').'.'))
+                ->accepted()
+                ->validationMessages(['accepted' => 'Centang dulu untuk melanjutkan.']),
+        ]);
+    }
+
     protected function getEmailFormComponent(): Component
     {
         $invitation = $this->invitation();
@@ -61,7 +77,9 @@ class Register extends BaseRegister
             $data['email'] = $invitation->email;
         }
 
+        unset($data['terms']);
         $user = parent::handleRegistration($data);
+        $user->forceFill(['terms_version' => Legal::VERSION, 'terms_accepted_at' => now()])->save();
 
         if ($invitation) {
             // Token hanya dikirim ke email ini, jadi kepemilikannya sudah terbukti.

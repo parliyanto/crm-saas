@@ -67,6 +67,9 @@ tanya_pengaturan() {
 
     tanya NAMA "* Nama CRM yang dilihat pelanggan" wajib
     tanya BANTUAN "Kontak bantuan, contoh WhatsApp 0812-3456-7890"
+    tanya USAHA "Nama usaha Anda, tampil di ketentuan layanan (boleh nama sendiri)"
+    tanya ALAMAT "Alamat usaha"
+    tanya EMAIL_USAHA "Email usaha yang bisa dihubungi pelanggan"
     tanya CARA_BAYAR "Cara pelanggan membayar, contoh Transfer ke BCA 123456 a.n. Budi"
     tanya KUNCI_RESEND "Kunci API Resend untuk mengirim email, diawali re_ (tampil di layar)"
 
@@ -161,6 +164,9 @@ siapkan_env() {
     isi APP_URL "https://$DOMAIN"
     isi DB_PASSWORD "$sandi"
     isi CRM_SUPPORT_CONTACT "$BANTUAN"
+    isi CRM_BUSINESS_NAME "$USAHA"
+    isi CRM_BUSINESS_ADDRESS "$ALAMAT"
+    isi CRM_BUSINESS_EMAIL "$EMAIL_USAHA"
     isi CRM_PAYMENT_INFO "$CARA_BAYAR"
 
     if [ -n "$KUNCI_RESEND" ]; then

@@ -8,6 +8,7 @@ use App\Filament\Pages\Tenancy\RegisterWorkspace;
 use App\Models\Stage;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Support\Legal;
 use Database\Seeders\DatabaseSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -30,6 +31,7 @@ class RegistrationTest extends TestCase
                 'email' => 'Pemilik@Contoh.test',
                 'password' => 'rahasia-sekali',
                 'passwordConfirmation' => 'rahasia-sekali',
+                'terms' => true,
             ])
             ->call('register')
             ->assertHasNoFormErrors();
@@ -37,6 +39,8 @@ class RegistrationTest extends TestCase
         $user = User::sole();
         $this->assertSame('pemilik@contoh.test', $user->email);
         $this->assertFalse($user->hasVerifiedEmail());
+        $this->assertSame(Legal::VERSION, $user->terms_version);
+        $this->assertTrue($user->terms_accepted_at->isToday());
 
         $user->markEmailAsVerified();
         $this->actingAs($user)->get('/app')->assertRedirect('/app/new');
@@ -52,6 +56,18 @@ class RegistrationTest extends TestCase
         $this->assertSame(6, $this->in($workspace, fn () => Stage::count()));
         $this->actingAs($user->fresh())->get('/app')->assertRedirect("/app/{$workspace->slug}");
         $this->followingRedirects()->get("/app/{$workspace->slug}")->assertOk()->assertSee('Belum ada deal');
+    }
+
+    public function test_nobody_signs_up_without_agreeing_to_the_terms(): void
+    {
+        Filament::setCurrentPanel('app');
+
+        Livewire::test(Register::class)
+            ->fillForm(['name' => 'Orang', 'email' => 'orang@contoh.test', 'password' => 'rahasia-sekali', 'passwordConfirmation' => 'rahasia-sekali'])
+            ->call('register')
+            ->assertHasFormErrors(['terms']);
+
+        $this->assertDatabaseCount('users', 0);
     }
 
     public function test_email_with_different_case_is_still_a_duplicate(): void
@@ -90,7 +106,7 @@ class RegistrationTest extends TestCase
 
     public function test_guest_is_sent_to_login(): void
     {
-        $this->get('/')->assertRedirect('/app');
+        $this->get('/')->assertOk();
         $this->get('/app')->assertRedirect('/app/login');
         $this->get('/app/login')->assertOk();
         $this->get('/app/register')->assertOk();

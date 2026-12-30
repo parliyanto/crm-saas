@@ -41,6 +41,8 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
         'is_platform_owner' => false,
         'app_authentication_secret' => null,
         'app_authentication_recovery_codes' => null,
+        'terms_version' => null,
+        'terms_accepted_at' => null,
     ];
 
     protected function casts(): array
@@ -48,6 +50,7 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
         return [
             'is_platform_owner' => 'boolean',
             'email_verified_at' => 'datetime',
+            'terms_accepted_at' => 'datetime',
             'password' => 'hashed',
         ];
     }
