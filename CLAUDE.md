@@ -7,6 +7,7 @@ SaaS CRM multi-perusahaan. Laravel 13, Filament 5, PHP 8.4. Antarmuka berbahasa 
 - `.\crm serve`, `.\crm migrate`, `.\crm test --parallel`
 - Jangan menjalankan dua proses tes tanpa `--parallel` bersamaan: folder unggahan palsunya sama, jadi saling menghapus file.
 - Format kode: `.tools/php/php.exe vendor/bin/pint`
+- `README.md` adalah etalase di GitHub; penjelasan fitur ditulis di `docs/PANDUAN.md`. Gambar README ada di `docs/readme`, masing-masing dengan versi `-gelap`.
 
 ## Istilah
 - **Workspace**: perusahaan pelanggan SaaS (tenant).
@@ -27,7 +28,7 @@ SaaS CRM multi-perusahaan. Laravel 13, Filament 5, PHP 8.4. Antarmuka berbahasa 
 - Panel pemilik (`app/Filament/Owner`) melintasi workspace: hanya boleh menampilkan jumlah, bukan isi data pelanggan.
 - Perusahaan yang dinonaktifkan atau habis masa aktifnya (`Workspace::isBlocked()`) ditolak di `EnsureWorkspaceIsActive`. Command dan halaman publik baru harus menyaring sendiri dengan `Workspace::accessible()`.
 - Langganan hanya berubah lewat `recordPayment()`, `recordUpgrade()`, `Payment::cancel()`, atau `setSubscription()`. Aturan status ada di dua tempat di `HasSubscription` (`status()` dan `withStatus()`); ubah keduanya.
-- Production memakai PostgreSQL. Query dengan `groupBy` tidak boleh membawa `orderBy` (pakai `reorder()`), dan kolom yang bisa kosong diurutkan dengan `nulls last`. Cara menjalankan tes di PostgreSQL ada di README.
+- Production memakai PostgreSQL. Query dengan `groupBy` tidak boleh membawa `orderBy` (pakai `reorder()`), dan kolom yang bisa kosong diurutkan dengan `nulls last`. Cara menjalankan tes di PostgreSQL ada di `docs/PANDUAN.md`.
 - Semua panel memakai sesi yang sama, jadi panel baru dengan login juga harus memasang `multiFactorAuthentication`.
 - Email yang dikirim dari dalam transaksi harus lewat antrean (`ShouldQueue`).
 - Pengaturan server baru: tambahkan ke `deploy/env.production` dan `crm:check`. Perubahan di `deploy/` diuji di Ubuntu 24.04 sungguhan (misalnya WSL) sebelum dipakai di server; `pasang.sh` harus aman dijalankan ulang.
