@@ -130,9 +130,10 @@ Hanya admin, dari menu nama perusahaan > Undang anggota, atau Pengaturan > Anggo
 - **Lewat email**: beberapa alamat sekaligus (paling banyak 20), dengan peran dan pesan pribadi. Tautannya berlaku 7 hari dan hanya untuk email itu. Orang baru langsung mengisi nama dan kata sandi; yang sudah punya akun cukup masuk dan menerima.
 - **Lewat tautan**: satu tautan per perusahaan untuk dibagikan ke grup kantor, berlaku 30 hari. Siapa pun yang memegangnya bisa bergabung, jadi perannya tidak bisa Admin. Email pendaftarnya tetap harus diverifikasi kalau `CRM_VERIFY_EMAIL=true`.
 - Undangan yang belum diterima ada di bawah daftar anggota, dan bisa dikirim ulang atau dibatalkan.
+- Yang belum menerima diingatkan otomatis lewat email setelah 3 hari, dan sekali lagi sekitar sehari sebelum kedaluwarsa. Tautannya sama dengan email pertama, dan masa berlakunya tidak bertambah. Dikirim oleh scheduler pukul 08.00-20.00 WIB; "Kirim ulang" memulai hitungannya dari awal, "Batalkan" menghentikannya.
 - Yang mengundang mendapat notifikasi lonceng saat orangnya bergabung.
 - Mengeluarkan anggota juga mematikan tautan undangan, supaya ia tidak bisa bergabung lagi.
-- Paling banyak 50 email undangan per perusahaan dalam 24 jam, dan pesannya tidak boleh berisi tautan. Tanpa batas ini, akun coba bisa dipakai mengirim spam dari domain Anda.
+- Paling banyak 50 email undangan per perusahaan dalam 24 jam, dan pesannya tidak boleh berisi tautan. Pengingat otomatis tidak ikut dihitung. Tanpa batas ini, akun coba bisa dipakai mengirim spam dari domain Anda.
 
 ## Follow-up
 

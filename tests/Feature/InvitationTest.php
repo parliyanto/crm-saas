@@ -8,6 +8,7 @@ use App\Filament\Resources\Memberships\Pages\ManageMemberships;
 use App\Filament\Resources\Memberships\Widgets\PendingInvitations;
 use App\Models\Invitation;
 use App\Models\InviteLink;
+use App\Models\Plan;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Notifications\WorkspaceInvitation;
@@ -16,6 +17,7 @@ use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Filament\Notifications\DatabaseNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use InvalidArgumentException;
 use Livewire\Livewire;
@@ -350,5 +352,104 @@ class InvitationTest extends TestCase
         $plain = view('mail.invitation-text', $mail->viewData)->render();
         $this->assertStringContainsString('ke Maju & Jaya sebagai Manajer', $plain);
         $this->assertStringContainsString('https://crm.test/undangan/abc', $plain);
+    }
+
+    private function remind(int $expected): void
+    {
+        $this->artisan('crm:remind-invitations')->expectsOutput("{$expected} pengingat undangan dikirim.")->assertSuccessful();
+    }
+
+    public function test_pending_invitations_are_reminded_twice_with_the_same_link(): void
+    {
+        $url = $this->invite('orang@contoh.test');
+        $expires = Invitation::withoutGlobalScopes()->sole()->expires_at;
+
+        $this->travel(71)->hours();
+        $this->remind(0);
+        $this->travel(2)->hours();
+        $this->remind(1);
+        $this->remind(0);
+
+        Notification::assertSentOnDemand(WorkspaceInvitation::class, function (WorkspaceInvitation $mail) use ($url): bool {
+            return $mail->reminderUntil !== null && $mail->url === $url
+                && str_contains((string) $mail->toMail((object) [])->render(), 'Undangan Anda ke Maju Jaya masih menunggu');
+        });
+
+        $this->travelTo($expires->copy()->subHours(37));
+        $this->remind(0);
+        $this->travelTo($expires->copy()->subHours(35));
+        $this->remind(1);
+        $this->remind(0);
+
+        $this->assertTrue(Invitation::withoutGlobalScopes()->sole()->expires_at->eq($expires));
+        $this->get($url)->assertRedirect('/app/register');
+        Notification::assertSentOnDemandTimes(WorkspaceInvitation::class, 3);
+
+        $this->travelTo($expires->copy()->addMinute());
+        $this->remind(0);
+    }
+
+    public function test_a_late_first_reminder_counts_as_the_last_one(): void
+    {
+        $this->invite('orang@contoh.test');
+        $this->travel(6)->days();
+        $this->remind(1);
+        $this->travel(3)->hours();
+        $this->remind(0);
+
+        // Mengirim ulang memulai hitungannya dari awal.
+        $this->in($this->workspace, fn () => Invitation::sole()->send($this->admin));
+        $this->travel(4)->days();
+        $this->remind(1);
+    }
+
+    public function test_reminders_skip_those_who_cannot_or_need_not_join(): void
+    {
+        $user = User::factory()->create(['email' => 'lama@contoh.test']);
+        $url = $this->invite('lama@contoh.test');
+        $this->actingAs($user)->post($url)->assertRedirect();
+        $this->invite('batal@contoh.test');
+        $this->in($this->workspace, fn () => Invitation::sole()->delete());
+        $this->travel(4)->days();
+        $this->remind(0);
+
+        $this->invite('orang@contoh.test');
+        $this->travel(4)->days();
+        $this->workspace->suspend();
+        $this->remind(0);
+        $this->workspace->reactivate();
+
+        $plan = tap(Plan::firstWhere('name', 'Dasar'))->update(['max_users' => 2]);
+        $this->workspace->forceFill(['plan_id' => $plan->id, 'active_until' => now()->addMonth()])->save();
+        $this->remind(0);
+        $plan->update(['max_users' => 3]);
+        $this->remind(1);
+    }
+
+    public function test_one_failing_reminder_does_not_stop_the_others_and_is_retried(): void
+    {
+        $this->invite('satu@contoh.test');
+        $this->invite('dua@contoh.test');
+        // Isi yang tidak bisa dibuka lagi, seperti kalau APP_KEY pernah diganti.
+        DB::table('invitations')->where('email', 'satu@contoh.test')->update(['token' => 'rusak']);
+        $this->travel(4)->days();
+
+        $this->artisan('crm:remind-invitations')->expectsOutput('1 pengingat undangan dikirim.')->assertFailed();
+        $this->assertSame([0, 1], Invitation::withoutGlobalScopes()->orderByDesc('email')->pluck('reminders_sent')->all());
+    }
+
+    public function test_reminder_does_not_name_an_inviter_who_left(): void
+    {
+        $second = $this->member($this->workspace, Role::Admin);
+        $this->in($this->workspace, fn () => (new Invitation(['email' => 'orang@contoh.test', 'role' => Role::Sales, 'message' => 'Dari saya']))->send($second));
+        $this->in($this->workspace, fn () => $this->workspace->memberships()->where('user_id', $second->id)->sole()->removeAndTransferTo($this->admin));
+        $this->travel(4)->days();
+        $this->remind(1);
+
+        Notification::assertSentOnDemand(WorkspaceInvitation::class, function (WorkspaceInvitation $mail) use ($second): bool {
+            $html = (string) $mail->toMail((object) [])->render();
+
+            return $mail->reminderUntil !== null && ! str_contains($html, $second->name) && ! str_contains($html, 'Dari saya') && str_contains($html, '>MJ<');
+        });
     }
 }

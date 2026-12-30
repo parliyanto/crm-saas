@@ -35,6 +35,7 @@ class PendingInvitations extends TableWidget
         return $table
             ->query(fn () => Invitation::query()->with('inviter'))
             ->heading('Undangan yang belum diterima')
+            ->description('Diingatkan otomatis lewat email setelah 3 hari, dan sekali lagi menjelang kedaluwarsa.')
             ->columns([
                 TextColumn::make('email')->label('Email')->searchable(),
                 TextColumn::make('role')->label('Peran')->badge(),
@@ -42,7 +43,8 @@ class PendingInvitations extends TableWidget
                     ->label('Status')
                     ->badge()
                     ->state(fn (Invitation $record): string => $record->expires_at->isPast() ? 'Kedaluwarsa' : 'Menunggu')
-                    ->color(fn (string $state): string => $state === 'Menunggu' ? 'warning' : 'gray'),
+                    ->color(fn (string $state): string => $state === 'Menunggu' ? 'warning' : 'gray')
+                    ->description(fn (Invitation $record): ?string => $record->reminders_sent > 0 ? 'Sudah diingatkan' : null),
                 TextColumn::make('inviter.name')->label('Diundang oleh')->placeholder('–'),
                 TextColumn::make('expires_at')->label('Berlaku sampai')->dateTime('j M Y, H.i'),
             ])

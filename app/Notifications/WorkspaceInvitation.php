@@ -19,11 +19,13 @@ class WorkspaceInvitation extends Notification implements ShouldBeEncrypted, Sho
 
     public function __construct(
         public string $workspaceName,
-        public string $inviterName,
+        public ?string $inviterName,
         public Role $role,
         public string $url,
         public ?string $inviterEmail = null,
         public ?string $personalMessage = null,
+        /** Hanya untuk email pengingat: kapan undangannya kedaluwarsa. */
+        public ?string $reminderUntil = null,
     ) {}
 
     /** @return list<int> jeda detik; Resend menolak sementara kalau kirimannya terlalu rapat */
@@ -42,14 +44,17 @@ class WorkspaceInvitation extends Notification implements ShouldBeEncrypted, Sho
     {
         // Tampilan sendiri, bukan markdown bawaan, supaya nama dan pesannya tidak bisa berubah jadi tautan.
         return (new MailMessage)
-            ->subject("{$this->inviterName} mengundang Anda ke {$this->workspaceName}")
+            ->subject($this->reminderUntil
+                ? "Pengingat: undangan Anda ke {$this->workspaceName} belum diterima"
+                : "{$this->inviterName} mengundang Anda ke {$this->workspaceName}")
             ->view(['mail.invitation', 'mail.invitation-text'], [
                 'workspaceName' => $this->workspaceName,
                 'inviterName' => $this->inviterName,
                 'inviterEmail' => $this->inviterEmail,
-                'initials' => str($this->inviterName)->squish()->explode(' ')->take(2)->map(fn (string $word): string => mb_strtoupper(mb_substr($word, 0, 1)))->join(''),
+                'initials' => str($this->inviterName ?? $this->workspaceName)->squish()->explode(' ')->take(2)->map(fn (string $word): string => mb_strtoupper(mb_substr($word, 0, 1)))->join(''),
                 'role' => $this->role->getLabel(),
                 'personalMessage' => $this->personalMessage,
+                'reminderUntil' => $this->reminderUntil,
                 'url' => $this->url,
                 'validDays' => Invitation::VALID_DAYS,
             ]);

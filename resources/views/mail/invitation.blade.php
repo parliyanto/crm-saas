@@ -23,8 +23,8 @@
                                 <td align="center" width="56" height="56" style="{{ $font }} width: 56px; height: 56px; border-radius: 28px; background: #134e4a; color: #ffffff; font-size: 20px; font-weight: 600;">{{ $initials }}</td>
                             </tr>
                         </table>
-                        <h1 style="{{ $font }} margin: 20px 0 8px; font-size: 22px; line-height: 1.35; font-weight: 700; word-break: break-word;">{{ $inviterName }} mengundang Anda bergabung ke {{ $workspaceName }}</h1>
-                        <p style="margin: 0 0 24px; font-size: 15px; line-height: 1.6; color: #5b6770; word-break: break-word;">Anda akan bergabung sebagai <strong style="color: #1b2429;">{{ $role }}</strong>.@if ($inviterEmail) Diundang oleh {{ $inviterEmail }}.@endif</p>
+                        <h1 style="{{ $font }} margin: 20px 0 8px; font-size: 22px; line-height: 1.35; font-weight: 700; word-break: break-word;">{{ $reminderUntil ? "Undangan Anda ke {$workspaceName} masih menunggu" : "{$inviterName} mengundang Anda bergabung ke {$workspaceName}" }}</h1>
+                        <p style="margin: 0 0 24px; font-size: 15px; line-height: 1.6; color: #5b6770; word-break: break-word;">Anda akan bergabung sebagai <strong style="color: #1b2429;">{{ $role }}</strong>.@if ($inviterEmail) Diundang oleh {{ $reminderUntil ? "{$inviterName} ({$inviterEmail})" : $inviterEmail }}.@endif</p>
                         @if ($personalMessage)
                             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin: 0 0 24px;">
                                 <tr>
@@ -39,7 +39,7 @@
                                 </td>
                             </tr>
                         </table>
-                        <p style="margin: 24px 0 0; font-size: 13px; line-height: 1.6; color: #5b6770;">Undangan ini berlaku {{ $validDays }} hari dan hanya untuk email Anda, jadi jangan diteruskan.</p>
+                        <p style="margin: 24px 0 0; font-size: 13px; line-height: 1.6; color: #5b6770;">Undangan ini berlaku {{ $reminderUntil ? "sampai {$reminderUntil}" : "{$validDays} hari" }} dan hanya untuk email Anda, jadi jangan diteruskan.</p>
                     </td>
                 </tr>
                 <tr>
