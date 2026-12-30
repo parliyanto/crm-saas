@@ -13,6 +13,7 @@ use App\Models\Chat;
 use App\Models\ChatMessage;
 use App\Models\Contact;
 use App\Models\Deal;
+use App\Models\Pipeline;
 use App\Models\Quote;
 use App\Models\User;
 use App\Models\WhatsAppConnection;
@@ -264,6 +265,18 @@ class WhatsAppTest extends TestCase
         $deal = Deal::sole();
         $this->assertSame([$chat->contact_id, $this->sales->id, 5_000_000], [$deal->contact_id, $deal->owner_id, $deal->value]);
         $this->assertSame($this->sales->id, $chat->contact->fresh()->owner_id);
+    }
+
+    public function test_a_prospect_can_enter_another_pipeline(): void
+    {
+        $chat = $this->chat();
+        $this->openAs($this->sales, $this->workspace);
+        $renewal = Pipeline::createFrom('Perpanjangan', Pipeline::main());
+
+        Livewire::test(Chats::class)->call('open', $chat->id)
+            ->callAction('deal', ['title' => 'Seragam 200 pcs', 'value' => '5.000.000', 'pipeline' => $renewal->id])->assertHasNoActionErrors();
+
+        $this->assertSame($renewal->id, Deal::sole()->stage->pipeline_id);
     }
 
     public function test_after_24_hours_only_templates_can_be_sent(): void

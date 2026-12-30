@@ -52,6 +52,8 @@ class Workspace extends Model
 
         static::created(function (self $workspace): void {
             app(CurrentWorkspace::class)->run($workspace, function (): void {
+                Pipeline::create(['name' => Pipeline::DEFAULT_NAME]);
+
                 foreach (self::DEFAULT_STAGES as $position => [$name, $type, $probability]) {
                     Stage::create(compact('name', 'type', 'position', 'probability'));
                 }
@@ -157,6 +159,11 @@ class Workspace extends Model
     public function tags(): HasMany
     {
         return $this->hasMany(Tag::class);
+    }
+
+    public function pipelines(): HasMany
+    {
+        return $this->hasMany(Pipeline::class);
     }
 
     public function stages(): HasMany

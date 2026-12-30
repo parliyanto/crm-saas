@@ -98,6 +98,18 @@ Penjualan > Laporan. Pilih datanya (deal, kontak, penawaran, tagihan, atau tiket
 - Kalau kolom tambahan yang dipakai laporan dihapus, halamannya memberi tahu bagian mana yang dilewati.
 - Kalau anggota dikeluarkan, laporannya ikut pindah bersama deal-nya.
 
+## Beberapa pipeline
+
+Untuk alur yang tahapnya berbeda, misalnya penjualan baru, perpanjangan kontrak, dan kerja sama reseller. Dibuat manajer atau admin di Pengaturan > Tahap pipeline > Pipeline baru, paling banyak 10 per perusahaan. Tahapnya disalin dari pipeline yang sudah ada, lalu bisa diubah.
+
+- Selama pipeline-nya hanya satu, tampilannya tidak berubah. Pilihan pipeline baru muncul setelah ada dua.
+- Papan Pipeline menampilkan satu pipeline, dipilih di kiri atas. Yang terakhir dibuka diingat selama belum keluar.
+- Memindahkan deal ke pipeline lain: buka dealnya, lalu pilih tahap di pipeline tujuannya.
+- **Pipeline utama** tampil paling depan dan dipakai kalau pipeline tidak dipilih, misalnya deal dari API. Menggantinya lewat Atur pipeline > Jadikan utama.
+- Formulir website dan "Buat deal" di chat bisa langsung memilih pipeline-nya.
+- Dashboard, target, dan perkiraan omzet menjumlahkan semua pipeline. Untuk angka tiap pipeline, buat laporan yang dikelompokkan atau disaring menurut Pipeline.
+- Pipeline tidak bisa dihapus selama masih ada deal di dalamnya, atau dipakai otomatisasi atau formulir website.
+
 ## Target dan perkiraan omzet
 
 Halaman Target. Sales melihat miliknya sendiri; manajer dan admin melihat semua dan mengisinya lewat "Atur target", per orang per bulan, bisa untuk beberapa bulan sekaligus.
@@ -224,19 +236,19 @@ Pengaturan > Otomatisasi, khusus manajer dan admin, tapi berlaku untuk data semu
 - **Maka**: buat follow-up, kirim pemberitahuan lonceng, pindahkan deal, atau beri tag pada kontaknya.
 - Satu aturan satu tindakan. Untuk dua tindakan, buat dua aturan dengan "kalau" yang sama.
 - "Riwayat" di tiap aturan menunjukkan apa yang dijalankan, dilewati, atau gagal selama 90 hari terakhir.
-- Deal hanya dipindah maju, dan yang sudah selesai tidak dipindah. Follow-up yang sama tidak dibuat dua kali selama yang lama belum dikerjakan.
+- Deal hanya dipindah maju di pipeline yang sama, atau ke pipeline lain. Yang sudah selesai tidak dipindah. Follow-up yang sama tidak dibuat dua kali selama yang lama belum dikerjakan.
 - Tanpa penanggung jawab (misalnya kontak baru dari WhatsApp), follow-up dan pemberitahuannya diberikan ke admin.
 - Kontak dari impor Excel tidak memicu aturan.
 - Aturan deal yang diam dicek tiap jam, pukul 08.00-20.00 WIB, oleh scheduler. Aturan lain langsung jalan.
 
 ## Formulir website
 
-Pengaturan > Formulir website, khusus manajer dan admin. Pengunjung mengisi formulir tanpa login, lalu otomatis menjadi kontak dan deal di tahap pertama, dan dibagi bergiliran ke sales yang dipilih. Paling banyak 20 formulir per perusahaan.
+Pengaturan > Formulir website, khusus manajer dan admin. Pengunjung mengisi formulir tanpa login, lalu otomatis menjadi kontak dan deal di tahap pertama pipeline yang dipilih, dan dibagi bergiliran ke sales yang dipilih. Paling banyak 20 formulir per perusahaan.
 
 - Tombol "Pasang" memberi tautan untuk dibagikan dan kode untuk ditempel di website. Alamatnya memakai `APP_URL`, jadi di laptop hanya bisa dicoba dari laptop itu sendiri.
 - Isiannya bisa dipilih, termasuk kolom tambahan kontak. Nomor WhatsApp atau email selalu ditanyakan, supaya orangnya bisa dihubungi.
 - Penanggung jawabnya mendapat pemberitahuan lonceng. Otomatisasi "ada kontak baru" juga ikut jalan.
-- Kontak yang sudah ada dikenali dari nomor telepon, lalu email. Datanya tidak diubah dan penanggung jawabnya tetap; isian barunya masuk ke riwayat. Deal yang masih berjalan dipakai lagi.
+- Kontak yang sudah ada dikenali dari nomor telepon, lalu email. Datanya tidak diubah dan penanggung jawabnya tetap; isian barunya masuk ke riwayat. Deal yang masih berjalan di pipeline yang sama dipakai lagi.
 - Isian robot ditahan dengan kolom jebakan, jeda waktu minimal, dan batas kiriman: 10 per menit dari satu alamat internet, 200 per jam untuk satu formulir.
 - Menghapus formulir atau mematikan "Formulir dibuka" langsung menutup tautannya. Data yang sudah masuk tetap ada.
 

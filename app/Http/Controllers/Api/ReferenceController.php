@@ -18,7 +18,7 @@ class ReferenceController extends Controller
     /** Alamat => penjelasannya, untuk dokumentasi. */
     public const PATHS = [
         'me' => 'Perusahaan dan hak kunci yang dipakai. Cocok untuk mencoba apakah kuncinya benar.',
-        'stages' => 'Tahap pipeline: id, name, dan type (open, won, lost).',
+        'stages' => 'Tahap pipeline: id, name, type (open, won, lost), pipeline_id, dan pipeline (namanya). Pipeline yang utama tampil paling dulu.',
         'members' => 'Anggota tim: id, name, email, dan role. Id-nya dipakai sebagai owner_id.',
         'tags' => 'Tag kontak: id dan name.',
         'custom-fields' => 'Kolom tambahan: key (dipakai di "custom"), entity, label, type, dan options.',
@@ -41,8 +41,8 @@ class ReferenceController extends Controller
 
     public function stages(): JsonResponse
     {
-        return $this->json(Stage::orderBy('position')->get()->map(fn (Stage $stage): array => [
-            'id' => $stage->id, 'name' => $stage->name, 'type' => $stage->type->value,
+        return $this->json(Stage::ordered()->with('pipeline')->get()->map(fn (Stage $stage): array => [
+            'id' => $stage->id, 'name' => $stage->name, 'type' => $stage->type->value, 'pipeline_id' => $stage->pipeline_id, 'pipeline' => $stage->pipeline->name,
         ])->all());
     }
 

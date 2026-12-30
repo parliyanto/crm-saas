@@ -140,7 +140,7 @@ class Automation extends Model
 
     public function describeTrigger(): string
     {
-        $stage = $this->stage?->name;
+        $stage = self::stageName($this->stage);
         $text = match ($this->trigger) {
             AutomationTrigger::DealStage => 'Deal masuk ke tahap '.($stage ?? '(sudah dihapus)'),
             AutomationTrigger::DealStale => $stage
@@ -151,6 +151,11 @@ class Automation extends Model
         };
 
         return $text.($this->min_value ? ', nilai deal minimal '.Rupiah::format($this->min_value) : '');
+    }
+
+    private static function stageName(?Stage $stage): ?string
+    {
+        return $stage ? Stage::labels()[$stage->id] : null;
     }
 
     public function describeAction(): string
@@ -167,7 +172,7 @@ class Automation extends Model
                 .($this->due_days ? "{$this->due_days} hari kemudian" : 'hari itu juga')
                 .sprintf(', jam %02d.00', $this->due_hour).", untuk {$recipient}",
             AutomationAction::Notify => "Beri tahu {$recipient}: \"{$this->title}\"",
-            AutomationAction::MoveStage => 'Pindahkan deal ke tahap '.($this->targetStage->name ?? '(sudah dihapus)'),
+            AutomationAction::MoveStage => 'Pindahkan deal ke tahap '.(self::stageName($this->targetStage) ?? '(sudah dihapus)'),
             AutomationAction::AddTag => 'Beri tag '.($this->tag->name ?? '(sudah dihapus)').' pada kontaknya',
         };
     }

@@ -61,13 +61,15 @@ class SalesForecast
                 ->values()->all();
         }
 
+        $names = Stage::labels();
+
         return [
             'isPast' => $isPast,
             ...$row('Total', fn (int $id): bool => true),
             'team' => $team,
             'list' => $isPast ? collect() : $this->expectedIn($this->month, $this->month)
                 ->with(['contact', 'owner', 'stage'])->orderByDesc('value')->orderBy('id')->limit(self::DEAL_ROWS)->get()
-                ->map(fn (Deal $deal): array => ['deal' => $deal, 'weighted' => $this->weigh($deal->value, $deal->stage_id)]),
+                ->map(fn (Deal $deal): array => ['deal' => $deal, 'stage' => $names[$deal->stage_id], 'weighted' => $this->weigh($deal->value, $deal->stage_id)]),
             'outlook' => $this->outlook(),
             'undated' => $this->openDeals()->whereNull('expected_close_date')->count(),
             'passed' => $this->openDeals()->where('expected_close_date', '<', LocalTime::month().'-01')->count(),

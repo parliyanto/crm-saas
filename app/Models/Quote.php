@@ -309,9 +309,14 @@ class Quote extends Model
         DB::transaction(function () use ($closeDeal): void {
             $this->transitionTo(QuoteStatus::Accepted, ['responded_at' => now()]);
 
-            $won = $closeDeal ? Stage::where('type', StageType::Won)->orderBy('position')->first() : null;
+            if (! $closeDeal || ! $this->deal) {
+                return;
+            }
 
-            if ($won && $this->deal) {
+            // Tahap menang di pipeline deal itu sendiri, bukan di pipeline utama.
+            $won = Stage::where('pipeline_id', $this->deal->stage->pipeline_id)->where('type', StageType::Won)->orderBy('position')->first();
+
+            if ($won) {
                 $this->deal->value = $this->total;
                 $this->deal->stage_id === $won->id ? $this->deal->save() : $this->deal->moveTo($won);
             }

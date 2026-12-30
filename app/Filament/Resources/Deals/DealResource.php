@@ -5,10 +5,12 @@ namespace App\Filament\Resources\Deals;
 use App\Enums\CustomFieldEntity;
 use App\Enums\StageType;
 use App\Filament\Resources\Activities\RelationManagers\ActivitiesRelationManager;
+use App\Filament\Resources\Deals\Pages\CreateDeal;
 use App\Filament\Support\CustomFields;
 use App\Filament\Support\Fields;
 use App\Models\Contact;
 use App\Models\Deal;
+use App\Models\Pipeline;
 use App\Models\Stage;
 use App\Support\LocalTime;
 use App\Support\Rupiah;
@@ -21,6 +23,7 @@ use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Resources\Pages\Page;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
@@ -89,11 +92,12 @@ class DealResource extends Resource
             DatePicker::make('expected_close_date')->label('Perkiraan closing')->helperText('Dipakai untuk perkiraan omzet.'),
             Select::make('stage_id')
                 ->label('Tahap')
-                ->options(fn (): array => Stage::orderBy('position')->pluck('name', 'id')->all())
-                ->default(fn () => Stage::orderBy('position')->value('id'))
+                ->options(fn (): array => Stage::options())
+                ->default(fn (Page $livewire): ?int => Pipeline::firstStageId($livewire instanceof CreateDeal ? (int) $livewire->pipeline : null))
                 ->selectablePlaceholder(false)
                 ->live()
-                ->required(),
+                ->required()
+                ->helperText(fn (?string $state): ?string => Pipeline::hasSeveral() ? 'Pipeline: '.Stage::find($state)?->pipeline->name : null),
             Fields::owner(),
             TextInput::make('lost_reason')
                 ->label('Alasan gagal')
@@ -125,6 +129,7 @@ class DealResource extends Resource
                     ->label('Tahap')
                     ->badge()
                     ->color(fn (Deal $record): string => $record->stage->type->getColor()),
+                TextColumn::make('stage.pipeline.name')->label('Pipeline')->visible(fn (): bool => Pipeline::hasSeveral())->toggleable(),
                 TextColumn::make('owner.name')->label('Penanggung jawab')->toggleable()->placeholder('–'),
                 TextColumn::make('expected_close_date')->label('Perkiraan closing')->date('j M Y')
                     ->sortable(query: fn (Builder $query, string $direction) => $query->orderByRaw('expected_close_date '.($direction === 'desc' ? 'desc' : 'asc').' nulls last'))
@@ -135,8 +140,14 @@ class DealResource extends Resource
             ->filters([
                 SelectFilter::make('stage_id')
                     ->label('Tahap')
-                    ->options(fn (): array => Stage::orderBy('position')->pluck('name', 'id')->all())
+                    ->options(fn (): array => Stage::options())
                     ->multiple(),
+                SelectFilter::make('pipeline')
+                    ->label('Pipeline')
+                    ->options(fn (): array => Pipeline::options())
+                    ->query(fn (Builder $query, array $data) => $query->when($data['value'] ?? null, fn (Builder $query, string $value) => $query
+                        ->whereIn('stage_id', Stage::where('pipeline_id', (int) $value)->select('id'))))
+                    ->visible(fn (): bool => Pipeline::hasSeveral()),
                 SelectFilter::make('owner_id')
                     ->label('Penanggung jawab')
                     ->options(fn (): array => Fields::members())
@@ -167,7 +178,7 @@ class DealResource extends Resource
     public static function getEloquentQuery(): Builder
     {
         return parent::getEloquentQuery()
-            ->with(['stage', 'contact', 'company', 'owner'])
+            ->with(['stage.pipeline', 'contact', 'company', 'owner'])
             ->visibleTo(auth()->user());
     }
 
@@ -185,7 +196,7 @@ class DealResource extends Resource
     {
         return [
             'index' => Pages\ListDeals::route('/'),
-            'create' => Pages\CreateDeal::route('/create'),
+            'create' => CreateDeal::route('/create'),
             'edit' => Pages\EditDeal::route('/{record}/edit'),
         ];
     }

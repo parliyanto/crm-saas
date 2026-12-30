@@ -33,7 +33,7 @@ class WebForm extends Model
 
     protected $fillable = [
         'is_active', 'name', 'title', 'intro', 'fields', 'button', 'color', 'note', 'thanks',
-        'source', 'tag_id', 'creates_deal', 'assignees',
+        'source', 'tag_id', 'creates_deal', 'pipeline_id', 'assignees',
     ];
 
     protected function casts(): array
@@ -58,7 +58,7 @@ class WebForm extends Model
 
     protected function workspaceReferences(): array
     {
-        return ['tag_id' => 'tags'];
+        return ['tag_id' => 'tags', 'pipeline_id' => 'pipelines'];
     }
 
     public function tag(): BelongsTo

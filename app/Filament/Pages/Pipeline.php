@@ -5,13 +5,16 @@ namespace App\Filament\Pages;
 use App\Filament\Resources\Deals\DealResource;
 use App\Filament\Support\Fields;
 use App\Models\Deal;
+use App\Models\Pipeline as PipelineModel;
 use App\Models\Stage;
+use App\Support\CurrentWorkspace;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Pages\Page;
 use Filament\Support\Components\Attributes\Exposed;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Url;
 use UnitEnum;
@@ -31,15 +34,31 @@ class Pipeline extends Page
     protected string $view = 'filament.pages.pipeline';
 
     #[Url]
+    public string $pipeline = '';
+
+    #[Url]
     public string $search = '';
 
     #[Url]
     public string $owner = '';
 
+    /** Papan yang memuat $deal. */
+    public static function urlFor(Deal $deal): string
+    {
+        return self::getUrl(PipelineModel::hasSeveral() ? ['pipeline' => Stage::whereKey($deal->stage_id)->value('pipeline_id')] : []);
+    }
+
+    public function mount(): void
+    {
+        if (PipelineModel::hasSeveral()) {
+            $this->pipeline = (string) $this->selected(PipelineModel::ordered()->get(), $this->pipeline ?: session($this->sessionKey()))->id;
+        }
+    }
+
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('create')->label('Tambah deal')->url(DealResource::getUrl('create')),
+            Action::make('create')->label('Tambah deal')->url(fn (): string => DealResource::getUrl('create', array_filter(['pipeline' => $this->pipeline]))),
         ];
     }
 
@@ -74,8 +93,16 @@ class Pipeline extends Page
             ->get()
             ->keyBy('stage_id');
 
+        $pipelines = PipelineModel::ordered()->get();
+        $selected = $this->selected($pipelines, $this->pipeline);
+
+        if ($pipelines->count() > 1) {
+            session([$this->sessionKey() => $selected->id]);
+        }
+
         return [
-            'columns' => Stage::orderBy('position')->get()->map(fn (Stage $stage): array => [
+            'pipelines' => $pipelines->count() > 1 ? $pipelines->pluck('name', 'id')->all() : [],
+            'columns' => $selected->stages()->orderBy('position')->orderBy('id')->get()->map(fn (Stage $stage): array => [
                 'stage' => $stage,
                 'count' => (int) ($totals[$stage->id]->deals ?? 0),
                 'value' => (int) ($totals[$stage->id]->value ?? 0),
@@ -89,6 +116,18 @@ class Pipeline extends Page
             ]),
             'owners' => auth()->user()->currentRole()?->managesAllRecords() ? Fields::members() : [],
         ];
+    }
+
+    /** @param Collection<int, PipelineModel> $pipelines */
+    private function selected(Collection $pipelines, int|string|null $id): PipelineModel
+    {
+        return $pipelines->firstWhere('id', (int) $id) ?? $pipelines->first();
+    }
+
+    /** Papan yang terakhir dibuka diingat, terpisah untuk tiap perusahaan. */
+    private function sessionKey(): string
+    {
+        return 'pipeline.'.app(CurrentWorkspace::class)->id();
     }
 
     private function deals(): Builder

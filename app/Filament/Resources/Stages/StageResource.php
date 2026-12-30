@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Stages;
 
 use App\Enums\StageType;
+use App\Filament\Resources\Stages\Pages\ManageStages;
 use App\Models\Stage;
 use BackedEnum;
 use Filament\Actions\DeleteAction;
@@ -16,6 +17,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
 
 class StageResource extends Resource
@@ -35,7 +37,10 @@ class StageResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->columns(1)->components([
-            TextInput::make('name')->label('Nama')->required()->maxLength(50)->scopedUnique(ignoreRecord: true),
+            TextInput::make('name')->label('Nama')->required()->maxLength(50)->scopedUnique(
+                ignoreRecord: true,
+                modifyQueryUsing: fn (Builder $query, ManageStages $livewire) => $query->where('pipeline_id', $livewire->pipeline()->id),
+            ),
             Select::make('type')
                 ->label('Jenis')
                 ->options(StageType::class)
@@ -83,6 +88,6 @@ class StageResource extends Resource
 
     public static function getPages(): array
     {
-        return ['index' => Pages\ManageStages::route('/')];
+        return ['index' => ManageStages::route('/')];
     }
 }

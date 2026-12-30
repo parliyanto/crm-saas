@@ -13,6 +13,7 @@ use App\Models\Activity;
 use App\Models\Automation;
 use App\Models\Contact;
 use App\Models\Deal;
+use App\Models\Stage;
 use App\Models\User;
 use App\Models\Workspace;
 use Filament\Actions\Action;
@@ -155,15 +156,23 @@ class AutomationRunner
             return [AutomationRunStatus::Failed, 'Tahap tujuannya sudah dihapus.'];
         }
 
+        $labels = Stage::labels();
+
         // Tidak pernah mundur: penawaran yang dikirim ulang saat negosiasi tidak mengembalikan deal ke tahap Penawaran.
-        if ($deal->stage->type->isClosed() || (! $target->type->isClosed() && $target->position <= $deal->stage->position)) {
-            return [AutomationRunStatus::Skipped, "Deal sudah di tahap {$deal->stage->name}."];
+        if ($deal->stage->type->isClosed() || self::isBackwards($deal->stage, $target)) {
+            return [AutomationRunStatus::Skipped, "Deal sudah di tahap {$labels[$deal->stage_id]}."];
         }
 
-        $from = $deal->stage->name;
+        $from = $labels[$deal->stage_id];
         $deal->moveTo($target);
 
-        return [AutomationRunStatus::Done, "Dipindah dari {$from} ke {$target->name}"];
+        return [AutomationRunStatus::Done, "Dipindah dari {$from} ke {$labels[$target->id]}"];
+    }
+
+    /** Urutan tahap hanya bisa dibandingkan di dalam pipeline yang sama. */
+    private static function isBackwards(Stage $from, Stage $to): bool
+    {
+        return ! $to->type->isClosed() && $to->pipeline_id === $from->pipeline_id && $to->position <= $from->position;
     }
 
     /** @return array{AutomationRunStatus, string} */

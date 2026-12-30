@@ -9,8 +9,8 @@ use App\Filament\Resources\Tickets\TicketResource;
 use App\Filament\Support\Fields;
 use App\Models\Chat;
 use App\Models\Deal;
+use App\Models\Pipeline;
 use App\Models\QuickReply;
-use App\Models\Stage;
 use App\Models\Ticket;
 use App\Models\WhatsAppConnection;
 use App\Support\WhatsApp\Attachment;
@@ -33,6 +33,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Components\Attributes\Exposed;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Renderless;
@@ -248,6 +249,13 @@ class Chats extends Page
             ->schema([
                 TextInput::make('title')->label('Nama deal')->placeholder('Contoh: Seragam 200 pcs')->required()->maxLength(255),
                 Fields::rupiah('value')->label('Nilai'),
+                Select::make('pipeline')
+                    ->label('Pipeline')
+                    ->options(fn (): array => Pipeline::options())
+                    ->default(fn (): int => Pipeline::main()->id)
+                    ->selectablePlaceholder(false)
+                    ->required()
+                    ->visible(fn (): bool => Pipeline::hasSeveral()),
             ])
             ->action(function (array $data): void {
                 $deal = null;
@@ -255,11 +263,11 @@ class Chats extends Page
                     $chat = $this->selectedOrFail();
                     app(Messenger::class)->claim($chat, auth()->user());
                     $deal = Deal::create([
-                        ...$data,
+                        ...Arr::except($data, 'pipeline'),
                         'contact_id' => $chat->contact_id,
                         'company_id' => $chat->contact->company_id,
                         'owner_id' => $chat->contact->owner_id ?? auth()->id(),
-                        'stage_id' => Stage::orderBy('position')->value('id'),
+                        'stage_id' => Pipeline::firstStageId($data['pipeline'] ?? null),
                     ]);
                 });
 

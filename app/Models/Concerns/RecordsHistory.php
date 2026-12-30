@@ -6,6 +6,7 @@ use App\Enums\ChangeEvent;
 use App\Enums\HistorySubject;
 use App\Models\CustomField;
 use App\Models\RecordChange;
+use App\Models\Stage;
 use App\Models\User;
 use App\Support\ChangeLog;
 use App\Support\QuoteTotals;
@@ -83,6 +84,7 @@ trait RecordsHistory
 
         return match (true) {
             $value === null || $value === '' => null,
+            $table === 'stages' => Stage::labels()[$value] ?? null,
             $table === 'memberships' => User::whereKey($value)->value('name'),
             $table !== null => DB::table($table)->where('id', $value)->value($table === 'deals' ? 'title' : 'name'),
             $value instanceof HasLabel => $value->getLabel(),

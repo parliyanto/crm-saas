@@ -60,7 +60,7 @@ class AutomationResource extends Resource
         $isStale = fn (Get $get): bool => $trigger($get) === AutomationTrigger::DealStale;
         $isFollowUp = fn (Get $get): bool => $action($get) === AutomationAction::FollowUp;
         $hasRecipient = fn (Get $get): bool => in_array($action($get), [AutomationAction::FollowUp, AutomationAction::Notify], true);
-        $stages = fn (): array => Stage::orderBy('position')->pluck('name', 'id')->all();
+        $stages = fn (): array => Stage::options();
 
         return $schema->columns(1)->components([
             Section::make('Kalau')->compact()->columns(2)->schema([

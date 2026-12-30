@@ -30,6 +30,16 @@
 
     <div class="pl">
         <div class="pl-filters">
+            @if ($pipelines)
+                <x-filament::input.wrapper>
+                    <x-filament::input.select wire:model.live="pipeline" aria-label="Pipeline">
+                        @foreach ($pipelines as $id => $name)
+                            <option value="{{ $id }}">{{ $name }}</option>
+                        @endforeach
+                    </x-filament::input.select>
+                </x-filament::input.wrapper>
+            @endif
+
             <x-filament::input.wrapper>
                 <x-filament::input type="search" wire:model.live.debounce.400ms="search" placeholder="Cari deal, kontak, perusahaan" aria-label="Cari deal" />
             </x-filament::input.wrapper>

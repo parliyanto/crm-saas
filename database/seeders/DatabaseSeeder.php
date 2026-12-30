@@ -67,7 +67,7 @@ class DatabaseSeeder extends Seeder
 
         app(CurrentWorkspace::class)->run($workspace, function () use ($workspace, $admin, $sales): void {
             $owners = collect($sales ?: [$admin]);
-            $stages = Stage::orderBy('position')->get();
+            $stages = Stage::ordered()->get();
             $tags = collect(['Prioritas', 'Pelanggan lama', 'Grosir'])->map(fn ($name) => Tag::create(compact('name')));
 
             QuickReply::create(['title' => 'Salam pembuka', 'body' => 'Halo {nama}, saya {saya}. Ada yang bisa kami bantu?']);

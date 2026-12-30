@@ -102,14 +102,14 @@
                         <table>
                             <thead><tr><th scope="col">Deal</th><th scope="col">Closing</th><th scope="col">Tahap</th><th scope="col">Nilai</th><th scope="col">Perkiraan</th></tr></thead>
                             <tbody>
-                                @foreach ($forecast['list'] as ['deal' => $deal, 'weighted' => $weighted])
+                                @foreach ($forecast['list'] as ['deal' => $deal, 'stage' => $stage, 'weighted' => $weighted])
                                     <tr>
                                         <th scope="row">
                                             <a href="{{ $dealUrl($deal) }}">{{ $deal->title }}</a>
                                             <div class="db-note">{{ collect([$deal->contact?->name, $canSet ? $deal->owner?->name : null])->filter()->join(' · ') }}</div>
                                         </th>
                                         <td @class(['db-late' => $deal->expected_close_date->lt(App\Support\LocalTime::today())])>{{ $deal->expected_close_date->translatedFormat('j M') }}</td>
-                                        <td>{{ $deal->stage->name }}, {{ $deal->stage->probability }}%</td>
+                                        <td>{{ $stage }}, {{ $deal->stage->probability }}%</td>
                                         <td>{{ Rupiah::format($deal->value) }}</td>
                                         <td>{{ Rupiah::format($weighted) }}</td>
                                     </tr>

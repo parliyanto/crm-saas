@@ -39,6 +39,6 @@ class EditDeal extends EditRecord
 
     protected function getRedirectUrl(): string
     {
-        return Pipeline::getUrl();
+        return Pipeline::urlFor($this->getRecord());
     }
 }

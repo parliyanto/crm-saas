@@ -31,6 +31,9 @@ class SalesReport
     /** @var Collection<int, Stage> */
     private readonly Collection $stages;
 
+    /** @var array<int, string> */
+    private readonly array $stageNames;
+
     /**
      * @param  array{CarbonImmutable, CarbonImmutable}  $range  awal (termasuk) dan akhir (tidak termasuk), dalam UTC
      * @param  int|null  $ownerId  hanya milik orang ini; kosong berarti semua yang boleh dilihat $user
@@ -38,7 +41,8 @@ class SalesReport
     public function __construct(private readonly User $user, private readonly array $range, ?int $ownerId = null)
     {
         $this->ownerId = $this->seesEveryone() ? $ownerId : $user->getKey();
-        $this->stages = Stage::orderBy('position')->get();
+        $this->stages = Stage::ordered()->get();
+        $this->stageNames = Stage::labels();
     }
 
     /** @return array<string, mixed> */
@@ -59,13 +63,28 @@ class SalesReport
             'target' => $targets->sum(),
             'overdue' => (int) $overdue->sum(),
             'laterToday' => $this->activities()->dueToday()->where('due_at', '>=', now())->count(),
-            'stages' => $this->stages->where('type', StageType::Open)->map(fn (Stage $stage): array => [
-                'name' => $stage->name,
+            'stages' => $this->openStages($open)->map(fn (Stage $stage): array => [
+                'name' => $this->stageNames[$stage->id],
                 ...$this->total($open->where('stage_id', $stage->id)),
             ])->values()->all(),
             'trend' => $this->trend(),
             'team' => $this->seesEveryone() && $this->ownerId === null ? $this->team($open, $won, $lost, $overdue, $targets) : null,
         ];
+    }
+
+    /**
+     * Tahap untuk rekap deal berjalan. Pipeline lain yang tidak sedang dipakai dilewati, supaya daftarnya tidak penuh angka 0.
+     *
+     * @param  Collection<int, object{stage_id: int, deals: int}>  $open
+     * @return Collection<int, Stage>
+     */
+    private function openStages(Collection $open): Collection
+    {
+        $main = $this->stages->first()?->pipeline_id;
+        $used = $this->stages->whereIn('id', $open->pluck('stage_id'))->pluck('pipeline_id');
+
+        return $this->stages->where('type', StageType::Open)
+            ->filter(fn (Stage $stage): bool => $stage->pipeline_id === $main || $used->contains($stage->pipeline_id));
     }
 
     /** @return Collection<int|string, int> id penanggung jawab (kosong bila tanpa) => nilai deal menang */
@@ -113,7 +132,7 @@ class SalesReport
             ->map(fn (object $deal): array => [
                 'closed_at' => CarbonImmutable::parse($deal->closed_at, 'UTC')->timezone(config('crm.timezone')),
                 'won' => $stages[$deal->stage_id]->type === StageType::Won,
-                'stage' => $stages[$deal->stage_id]->name,
+                'stage' => $this->stageNames[$deal->stage_id],
                 'title' => $deal->title,
                 'contact' => $deal->contact,
                 'company' => $deal->company,

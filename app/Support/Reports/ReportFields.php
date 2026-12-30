@@ -14,6 +14,7 @@ use App\Enums\TicketStatus;
 use App\Models\Company;
 use App\Models\Contact;
 use App\Models\CustomField;
+use App\Models\Pipeline;
 use App\Models\Stage;
 use App\Models\Tag;
 use App\Support\CurrentWorkspace;
@@ -63,7 +64,8 @@ class ReportFields
             new ReportField('result', 'Hasil', Type::Option, '(select type from stages where stages.id = deals.stage_id)', [
                 StageType::Open->value => 'Berjalan', StageType::Won->value => 'Menang', StageType::Lost->value => 'Gagal',
             ]),
-            new ReportField('stage', 'Tahap', Type::Option, 'deals.stage_id', Stage::orderBy('position')->pluck('name', 'id')->all()),
+            new ReportField('stage', 'Tahap', Type::Option, 'deals.stage_id', Stage::labels()),
+            new ReportField('pipeline', 'Pipeline', Type::Option, '(select pipeline_id from stages where stages.id = deals.stage_id)', Pipeline::options()),
             self::owner('deals'),
             new ReportField('source', 'Sumber', Type::Option, '(select source from contacts where contacts.id = deals.contact_id)', self::labels(LeadSource::cases())),
             ...self::parties('deals'),

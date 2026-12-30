@@ -5,6 +5,7 @@ namespace App\Filament\Resources\WebForms;
 use App\Enums\LeadSource;
 use App\Enums\Role;
 use App\Filament\Support\Fields;
+use App\Models\Pipeline;
 use App\Models\Tag;
 use App\Models\WebForm;
 use App\Support\CurrentWorkspace;
@@ -22,6 +23,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
@@ -108,7 +110,12 @@ class WebFormResource extends Resource
                     ->columnSpanFull(),
                 Select::make('source')->label('Dicatat sebagai sumber')->options(LeadSource::class)->default(LeadSource::Website)->selectablePlaceholder(false)->required(),
                 Select::make('tag_id')->label('Beri tag')->options(fn (): array => Tag::orderBy('name')->pluck('name', 'id')->all())->placeholder('Tanpa tag')->searchable(),
-                Toggle::make('creates_deal')->label('Langsung buat deal di tahap pertama')->default(true),
+                Toggle::make('creates_deal')->label('Langsung buat deal di tahap pertama')->default(true)->live(),
+                Select::make('pipeline_id')
+                    ->label('Pipeline dealnya')
+                    ->options(fn (): array => Pipeline::options())
+                    ->placeholder(fn (): string => 'Yang utama ('.Pipeline::main()->name.')')
+                    ->visible(fn (Get $get): bool => $get('creates_deal') && Pipeline::hasSeveral()),
                 Toggle::make('is_active')->label('Formulir dibuka')->default(true),
             ]),
         ]);

@@ -11,6 +11,7 @@ use App\Models\Activity;
 use App\Models\Company;
 use App\Models\Contact;
 use App\Models\Deal;
+use App\Models\Pipeline;
 use App\Models\Stage;
 use App\Models\User;
 use App\Models\WebForm;
@@ -197,15 +198,16 @@ class WebFormSubmission
     /** Deal yang masih berjalan dipakai lagi, supaya satu orang yang bertanya dua kali tidak menjadi dua deal. */
     private function deal(WebForm $form, Contact $contact, User $owner): Deal
     {
-        $open = Stage::where('type', StageType::Open)->orderBy('position');
+        $first = Pipeline::firstStageId($form->pipeline_id);
+        $open = Stage::where('type', StageType::Open)->where('pipeline_id', Stage::whereKey($first)->select('pipeline_id'))->select('id');
 
-        return $contact->deals()->whereIn('stage_id', $open->clone()->reorder()->select('id'))->latest('id')->first()
+        return $contact->deals()->whereIn('stage_id', $open)->latest('id')->first()
             ?? Deal::create([
                 'title' => $form->name,
                 'contact_id' => $contact->id,
                 'company_id' => $contact->company_id,
                 'owner_id' => $owner->getKey(),
-                'stage_id' => $open->value('id'),
+                'stage_id' => $first,
                 'value' => 0,
                 'notes' => $this->values['message'] ?? null,
             ]);
