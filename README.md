@@ -116,7 +116,7 @@ Halaman Target. Sales melihat miliknya sendiri; manajer dan admin melihat semua 
 | Kontak, deal, penawaran, tagihan, dan follow-up | miliknya | semua | semua |
 | Tiket | yang ditangani dan dari kontaknya | semua | semua |
 | Membuat laporan | dari data miliknya | ya, dan bisa membagikannya | ya, dan bisa membagikannya |
-| Menghapus data | – | ya | ya |
+| Menghapus data dan menggabungkan kontak dobel | – | ya | ya |
 | Menghapus pembayaran yang salah catat | – | ya | ya |
 | Menyetujui harga penawaran yang melewati batas diskon | – | ya | ya |
 | Mengubah dan mengimpor katalog produk, tahap pipeline, target, kolom tambahan, otomatisasi, formulir website, batas waktu tiket, batas diskon, dan balasan cepat | – | ya | ya |
@@ -171,6 +171,16 @@ Pelanggan > Tiket. Setiap keluhan atau permintaan pelanggan menjadi satu tiket b
 - Saat menyelesaikan, pelanggan bisa langsung dikabari lewat WhatsApp kalau chat-nya masih dalam 24 jam.
 - Kolom tambahan bisa dipakai untuk membuat kategori tiket sendiri.
 - Catatan dan riwayat tiket hanya dilihat tim, dan tidak bisa diubah.
+
+## Kontak dobel
+
+Tombol "Kontak dobel" di halaman Kontak, khusus manajer dan admin. Isinya kelompok kontak yang nomor telepon, email, atau namanya sama persis. Kontak dobel yang tidak ketemu di sana (misalnya salah ketik) bisa digabungkan lewat tombol "Gabungkan" di halaman kontaknya.
+
+- Pilih kontak yang dipertahankan. Deal, penawaran, tagihan, tiket, follow-up, chat, dan tag dari kontak lainnya dipindahkan ke sana, lalu kontak lainnya dihapus.
+- Isi kontak yang dipertahankan tidak ditimpa, hanya yang kosong yang dilengkapi. Nomor atau email yang berbeda disimpan di Catatan.
+- Penanggung jawab deal dan lainnya tidak berubah, tetapi kontaknya mengikuti yang dipertahankan.
+- Pemindahannya tidak bisa dibatalkan. Kontak yang dihapus bisa dipulihkan, tetapi dalam keadaan tanpa deal dan lainnya. Semuanya tercatat di Riwayat.
+- "Bukan dobel" menyembunyikan kelompok itu sampai ada kontak lain yang ikut mirip.
 
 ## Penawaran
 

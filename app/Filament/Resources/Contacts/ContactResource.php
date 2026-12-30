@@ -140,6 +140,7 @@ class ContactResource extends Resource
             'index' => Pages\ListContacts::route('/'),
             'create' => Pages\CreateContact::route('/create'),
             'import' => Pages\ImportContacts::route('/import'),
+            'duplicates' => Pages\FindDuplicateContacts::route('/dobel'),
             'edit' => Pages\EditContact::route('/{record}/edit'),
         ];
     }
