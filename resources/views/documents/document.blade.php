@@ -1,5 +1,4 @@
 @php
-    use App\Enums\QuoteStatus;
     use App\Support\Rupiah;
 
     $number = fn ($value) => rtrim(rtrim(number_format((float) $value, 2, ',', '.'), '0'), ',');
@@ -9,7 +8,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Penawaran {{ $quote->number }}</title>
+    <title>{{ $title }} {{ $record->number }}</title>
     {{-- Tata letak memakai tabel karena pembuat PDF tidak mendukung flexbox. --}}
     <style>
         @page { margin: 42px 46px; }
@@ -30,9 +29,11 @@
         .totals { width: 52%; margin: 12px 0 0 48%; page-break-inside: avoid; }
         .totals td { padding: 4px 8px; }
         .totals .grand td { padding-top: 8px; border-top: 1px solid #1b2429; font-size: 13px; font-weight: bold; }
+        .totals .due td { font-weight: bold; }
         .block { margin-top: 20px; }
         .block b { display: block; margin-bottom: 2px; }
-        .draft { margin-bottom: 14px; padding: 6px 10px; background: #fdf3d8; color: #6b4b00; font-weight: bold; }
+        .stamp { margin-bottom: 14px; padding: 6px 10px; background: #fdf3d8; color: #6b4b00; font-weight: bold; }
+        .stamp.good { background: #dcf3ea; color: #0b5a3e; }
 
         @unless ($forPdf)
             body { font-family: system-ui, sans-serif; font-size: 14px; }
@@ -55,8 +56,8 @@
     </style>
 </head>
 <body>
-@if ($quote->status === QuoteStatus::Draft)
-    <div class="draft">DRAF: belum dikirim ke pelanggan</div>
+@if ($stamp)
+    <div @class(['stamp', 'good' => $isGoodNews])>{{ $stamp }}</div>
 @endif
 
 <table class="stack">
@@ -70,8 +71,8 @@
             </div>
         </td>
         <td class="doc">
-            <div class="doc-title">Penawaran Harga</div>
-            <div>{{ $quote->number }}</div>
+            <div class="doc-title">{{ $heading }}</div>
+            <div>{{ $record->number }}</div>
         </td>
     </tr>
 </table>
@@ -82,20 +83,18 @@
     <tr>
         <td style="width: 58%">
             <div class="label">Kepada</div>
-            <b>{{ $quote->contact?->name ?? '–' }}</b>
-            @if ($quote->contact?->job_title) <br>{{ $quote->contact->job_title }} @endif
-            @if ($quote->company)
-                <br>{{ $quote->company->name }}
-                @if ($quote->company->address) <br><span class="muted">{!! nl2br(e($quote->company->address)) !!}</span> @endif
+            <b>{{ $record->contact?->name ?? '–' }}</b>
+            @if ($record->contact?->job_title) <br>{{ $record->contact->job_title }} @endif
+            @if ($record->company)
+                <br>{{ $record->company->name }}
+                @if ($record->company->address) <br><span class="muted">{!! nl2br(e($record->company->address)) !!}</span> @endif
             @endif
         </td>
         <td>
             <table>
-                <tr><td class="label">Tanggal</td><td class="num">{{ $quote->issued_at->translatedFormat('j F Y') }}</td></tr>
-                <tr><td class="label">Berlaku sampai</td><td class="num">{{ $quote->valid_until->translatedFormat('j F Y') }}</td></tr>
-                @if ($quote->owner)
-                    <tr><td class="label">Dibuat oleh</td><td class="num">{{ $quote->owner->name }}</td></tr>
-                @endif
+                @foreach ($details as $label => $text)
+                    <tr><td class="label">{{ $label }}</td><td class="num">{{ $text }}</td></tr>
+                @endforeach
             </table>
         </td>
     </tr>
@@ -111,7 +110,7 @@
         </tr>
     </thead>
     <tbody>
-        @foreach ($quote->items as $item)
+        @foreach ($record->items as $item)
             <tr>
                 <td>{!! nl2br(e($item->description)) !!}</td>
                 <td class="num" data-label="Jumlah">{{ $number($item->quantity) }} {{ $item->unit }}</td>
@@ -123,23 +122,23 @@
 </table>
 
 <table class="totals">
-    @if ($quote->discount > 0 || $quote->tax > 0)
-        <tr><td>Subtotal</td><td class="num">{{ Rupiah::format($quote->subtotal) }}</td></tr>
+    @if ($record->discount > 0 || $record->tax > 0)
+        <tr><td>Subtotal</td><td class="num">{{ Rupiah::format($record->subtotal) }}</td></tr>
     @endif
-    @if ($quote->discount > 0)
-        <tr><td>Diskon</td><td class="num">-{{ Rupiah::format($quote->discount) }}</td></tr>
+    @if ($record->discount > 0)
+        <tr><td>Diskon</td><td class="num">-{{ Rupiah::format($record->discount) }}</td></tr>
     @endif
-    @if ($quote->tax > 0)
-        <tr><td>PPN {{ $number($quote->tax_rate) }}%</td><td class="num">{{ Rupiah::format($quote->tax) }}</td></tr>
+    @if ($record->tax > 0)
+        <tr><td>PPN {{ $number($record->tax_rate) }}%</td><td class="num">{{ Rupiah::format($record->tax) }}</td></tr>
     @endif
-    <tr class="grand"><td>Total</td><td class="num">{{ Rupiah::format($quote->total) }}</td></tr>
+    <tr class="grand"><td>Total</td><td class="num">{{ Rupiah::format($record->total) }}</td></tr>
+    @foreach ($afterTotal as $label => $amount)
+        <tr @class(['due' => $loop->last])><td>{{ $label }}</td><td class="num">{{ Rupiah::format($amount) }}</td></tr>
+    @endforeach
 </table>
 
-@if ($quote->notes)
-    <div class="block"><b>Catatan</b>{!! nl2br(e($quote->notes)) !!}</div>
-@endif
-@if ($quote->terms)
-    <div class="block"><b>Syarat dan ketentuan</b>{!! nl2br(e($quote->terms)) !!}</div>
-@endif
+@foreach (array_filter($blocks) as $label => $text)
+    <div class="block"><b>{{ $label }}</b>{!! nl2br(e($text)) !!}</div>
+@endforeach
 </body>
 </html>

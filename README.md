@@ -24,14 +24,14 @@ Mengulang data contoh dari awal (menghapus semua isi database): `.\crm migrate:f
 
 ## Panel pemilik
 
-http://localhost:8100/pemilik, untuk penjual CRM: daftar perusahaan yang mendaftar, jumlah pengguna dan datanya, serta kapan terakhir dipakai. Isi data pelanggan (nama kontak, deal, penawaran) tidak ditampilkan.
+http://localhost:8100/pemilik, untuk penjual CRM: daftar perusahaan yang mendaftar, jumlah pengguna dan datanya, serta kapan terakhir dipakai. Isi data pelanggan (nama kontak, deal, penawaran, tagihan) tidak ditampilkan.
 
 Aksesnya hanya bisa diberikan dari server, untuk akun yang sudah terdaftar:
 
     .\crm crm:owner email@anda.com
     .\crm crm:owner email@anda.com --revoke
 
-- **Nonaktifkan** menutup CRM untuk semua anggota perusahaan itu (termasuk tab yang sudah terbuka), tautan penawaran, undangan, dan pengingatnya. Data tidak dihapus dan bisa diaktifkan lagi.
+- **Nonaktifkan** menutup CRM untuk semua anggota perusahaan itu (termasuk tab yang sudah terbuka), tautan penawaran dan tagihan, undangan, dan pengingatnya. Data tidak dihapus dan bisa diaktifkan lagi.
 - Kontak yang tampil di halaman penutupan diatur di `CRM_SUPPORT_CONTACT`.
 - "Terakhir dipakai" dicatat saat halaman dibuka, paling sering sekali per 10 menit.
 
@@ -87,7 +87,7 @@ Tombol "Unduh laporan" di dashboard, khusus manajer dan admin. Rentang tanggalny
 
 ## Laporan buatan sendiri
 
-Penjualan > Laporan. Pilih datanya (deal, kontak, penawaran, atau tiket), angka yang dihitung, pengelompokan, rentang waktu, dan saringannya, lalu simpan. Hasilnya berupa grafik, tabel rekap, dan daftar datanya. "Mulai dari contoh" berisi enam laporan siap pakai yang bisa diubah dulu.
+Penjualan > Laporan. Pilih datanya (deal, kontak, penawaran, tagihan, atau tiket), angka yang dihitung, pengelompokan, rentang waktu, dan saringannya, lalu simpan. Hasilnya berupa grafik, tabel rekap, dan daftar datanya. "Mulai dari contoh" berisi tujuh laporan siap pakai yang bisa diubah dulu.
 
 - Angkanya bisa berupa jumlah data, total, atau rata-rata. Rata-rata hanya menghitung data yang isinya ada.
 - Tanggal dikelompokkan per bulan menurut zona waktu perusahaan. Bulan tanpa data tetap tampil dengan angka 0.
@@ -113,10 +113,11 @@ Halaman Target. Sales melihat miliknya sendiri; manajer dan admin melihat semua 
 
 | | Sales | Manajer | Admin |
 |---|---|---|---|
-| Kontak, deal, penawaran, dan follow-up | miliknya | semua | semua |
+| Kontak, deal, penawaran, tagihan, dan follow-up | miliknya | semua | semua |
 | Tiket | yang ditangani dan dari kontaknya | semua | semua |
 | Membuat laporan | dari data miliknya | ya, dan bisa membagikannya | ya, dan bisa membagikannya |
 | Menghapus data | – | ya | ya |
+| Menghapus pembayaran yang salah catat | – | ya | ya |
 | Menyetujui harga penawaran yang melewati batas diskon | – | ya | ya |
 | Mengubah dan mengimpor katalog produk, tahap pipeline, target, kolom tambahan, otomatisasi, formulir website, batas waktu tiket, batas diskon, dan balasan cepat | – | ya | ya |
 | Riwayat satu data | data yang bisa dibukanya, kecuali produk | ya | ya |
@@ -193,6 +194,18 @@ Tombol "Batas diskon" di halaman Penawaran, khusus manajer dan admin. Penawaran 
 - Barang yang tidak ada di katalog tidak punya harga pembanding. Kalau katalognya lengkap, nyalakan "Barang di luar katalog juga harus disetujui" di tombol "Batas diskon". Persetujuan untuk barang seperti ini hanya berlaku selama nama, jumlah, satuan, dan harganya tidak berubah.
 - Pelanggan tidak melihat harga katalog atau potongannya, hanya harga akhirnya.
 
+## Tagihan
+
+Penjualan > Tagihan. Cara paling cepat: buka penawaran yang sudah disetujui, lalu tekan "Buat tagihan". Isinya disalin dari penawaran. Bisa juga dibuat dari halaman deal atau dari kosong. (Tagihan langganan CRM ini sendiri ada di menu Langganan.)
+
+- **Uang muka**: pilih "Uang muka (DP)" dan isi persentasenya. Setelah itu tombol yang sama menawarkan sisanya. Jumlah yang ditagih tidak bisa melebihi nilai penawaran. Karena PPN tiap tagihan dibulatkan sendiri, jumlah semua tagihan bisa berbeda Rp 1 dari total penawarannya.
+- Tagihan baru berupa draf. Setelah dikirim, isinya terkunci. "Revisi" mengembalikannya ke draf selama belum ada pembayaran.
+- **Catat pembayaran** setiap ada uang masuk, boleh sebagian. Statusnya ikut berubah: belum dibayar, dibayar sebagian, lalu lunas. Salah catat dihapus oleh manajer atau admin.
+- Pelanggan membuka tautannya tanpa login dan melihat sisa tagihan serta cara pembayarannya. Pembayarannya tetap lewat transfer atau cara lain di luar CRM; belum ada tombol bayar online.
+- Tagihan yang lewat jatuh tempo diberi tanda merah, dihitung di menu, dan penanggung jawabnya mendapat lonceng satu kali. Pelanggan tidak dihubungi otomatis: tekan "Ingatkan lewat WhatsApp" untuk membuka pesan yang sudah terisi.
+- "Batalkan tagihan" tidak menghapus nomornya. Hanya draf dan tagihan yang dibatalkan yang bisa dihapus.
+- Kop, PPN, dan isi awal cara pembayaran (nomor rekening) diatur admin di Profil perusahaan.
+
 ## Otomatisasi
 
 Pengaturan > Otomatisasi, khusus manajer dan admin, tapi berlaku untuk data semua anggota. Tiap aturan berbentuk "kalau ... maka ...", paling banyak 50 per perusahaan.
@@ -222,17 +235,17 @@ Pengaturan > Formulir website, khusus manajer dan admin. Pengunjung mengisi form
 Pengaturan > API, khusus admin. Untuk menyambungkan website, toko online, atau aplikasi kasir. Dokumentasi untuk programmer ada di `/dokumentasi-api` dan bisa dibuka tanpa login.
 
 - Tiap sistem memakai kuncinya sendiri, paling banyak 10 per perusahaan. Kunci hanya tampil sekali; yang tersimpan di database hanya sidik jarinya.
-- Haknya "Hanya membaca" atau "Membaca dan mengisi". Kunci membuka data semua orang di perusahaan, tidak bisa menghapus data, dan tidak bisa membuat atau mengirim penawaran.
-- Yang tersedia: kontak, perusahaan, deal, produk, tiket, aktivitas, dan penawaran (baca saja).
+- Haknya "Hanya membaca" atau "Membaca dan mengisi". Kunci membuka data semua orang di perusahaan, tidak bisa menghapus data, dan tidak bisa membuat atau mengirim penawaran dan tagihan.
+- Yang tersedia: kontak, perusahaan, deal, produk, tiket, aktivitas, serta penawaran dan tagihan (baca saja).
 - Kontak dengan nomor yang sudah ada tidak dibuat dua kali. Otomatisasi ikut berjalan untuk data yang masuk.
 - Batasnya 120 panggilan per menit untuk tiap kunci (`CRM_API_PER_MINUTE`). Saat langganan perusahaan tertutup, API-nya ikut tertutup.
 - Belum ada pemberitahuan keluar (webhook). Sistem lain mengambil perubahan dengan `updated_since`.
 
 ## Riwayat perubahan
 
-Tombol "Riwayat" di halaman kontak, perusahaan, deal, penawaran, dan tiket, serta di daftar produk, menampilkan siapa mengubah apa dan kapan, lengkap dengan isi sebelum dan sesudahnya. Di penawaran, tombolnya ada di menu titik tiga. Semua perubahan sekaligus ada di Pengaturan > Riwayat perubahan, khusus manajer dan admin, dan bisa disaring menurut orang, jenis data, kejadian, dan tanggal.
+Tombol "Riwayat" di halaman kontak, perusahaan, deal, penawaran, tagihan, dan tiket, serta di daftar produk, menampilkan siapa mengubah apa dan kapan, lengkap dengan isi sebelum dan sesudahnya. Di penawaran dan tagihan, tombolnya ada di menu titik tiga. Semua perubahan sekaligus ada di Pengaturan > Riwayat perubahan, khusus manajer dan admin, dan bisa disaring menurut orang, jenis data, kejadian, dan tanggal.
 
-- Satu kali simpan menjadi satu catatan, termasuk perubahan barang di penawaran dan tag di kontak.
+- Satu kali simpan menjadi satu catatan, termasuk perubahan barang di penawaran, pembayaran di tagihan, dan tag di kontak.
 - Perubahan yang bukan dilakukan orang ditulis menurut asalnya: Otomatisasi, API, Formulir website, atau Chat WhatsApp. Impor ditulis atas nama yang mengimpor.
 - Catatannya tidak bisa diubah atau dihapus dari aplikasi, dan tetap ada walau datanya dihapus atau anggotanya sudah keluar. Karena itu, isi lama yang sudah dihapus dari sebuah data masih terbaca di riwayatnya.
 - Perubahan sebelum fitur ini dipasang tidak tercatat. Yang tidak dicatat: siapa yang hanya melihat data, dan perubahan pengaturan seperti peran anggota atau tahap pipeline.

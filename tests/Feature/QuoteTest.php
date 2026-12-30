@@ -280,7 +280,7 @@ class QuoteTest extends TestCase
         $quote = Quote::factory()->create();
         $page = Livewire::test(ViewQuote::class, ['record' => $quote->id]);
         $key = function () use ($page): string {
-            $this->assertSame(1, preg_match('/<iframe\s+wire:key="(quote-\w+)"\s+wire:ignore\s/', $page->html(), $match));
+            $this->assertSame(1, preg_match('/<iframe\s+wire:key="(document-\w+)"\s+wire:ignore\s/', $page->html(), $match));
 
             return $match[1];
         };

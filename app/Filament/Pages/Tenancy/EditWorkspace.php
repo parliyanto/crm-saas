@@ -23,7 +23,7 @@ class EditWorkspace extends EditTenantProfile
                 ->required()
                 ->maxLength(100),
             Section::make('Kop dan isi awal penawaran')
-                ->description('Tampil di dokumen penawaran yang diterima pelanggan.')
+                ->description('Kopnya tampil di dokumen penawaran dan tagihan yang diterima pelanggan.')
                 ->columns(2)
                 ->components([
                     Textarea::make('address')->label('Alamat')->rows(2)->maxLength(1000)->columnSpanFull(),
@@ -40,10 +40,19 @@ class EditWorkspace extends EditTenantProfile
                         ->helperText('Isi 0 jika tidak memungut PPN.'),
                     Textarea::make('quote_terms')
                         ->label('Syarat dan ketentuan')
-                        ->placeholder('Contoh: DP 50%, pelunasan setelah barang diterima. Transfer ke BCA 123456 a.n. ...')
+                        ->placeholder('Contoh: DP 50%, pelunasan setelah barang diterima. Garansi 1 tahun.')
                         ->rows(4)
                         ->maxLength(5000)
                         ->columnSpanFull(),
+                ]),
+            Section::make('Tagihan')
+                ->components([
+                    Textarea::make('payment_instructions')
+                        ->label('Cara pembayaran')
+                        ->placeholder('Contoh: Transfer ke BCA 123456 a.n. PT Contoh. Kirim bukti transfer lewat WhatsApp.')
+                        ->helperText('Tampil di setiap tagihan baru. Tagihan yang sudah dibuat tidak ikut berubah.')
+                        ->rows(4)
+                        ->maxLength(5000),
                 ]),
         ]);
     }

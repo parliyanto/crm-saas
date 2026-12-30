@@ -393,9 +393,9 @@ class WhatsAppTest extends TestCase
         ]);
 
         $printed = [];
-        View::composer('quotes.document', function ($view) use (&$printed): void {
-            ['quote' => $quote, 'forPdf' => $forPdf] = $view->getData();
-            $forPdf && $printed[] = $quote->status;
+        View::composer('documents.document', function ($view) use (&$printed): void {
+            ['record' => $record, 'forPdf' => $forPdf] = $view->getData();
+            $forPdf && $printed[] = $record->status;
         });
 
         // Gagal saat mengunggah PDF, lalu gagal saat mengirim pesannya.

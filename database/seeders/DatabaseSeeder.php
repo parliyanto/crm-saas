@@ -2,12 +2,14 @@
 
 namespace Database\Seeders;
 
+use App\Enums\InvoicePaymentMethod;
 use App\Enums\Role;
 use App\Enums\StageType;
 use App\Models\Activity;
 use App\Models\Company;
 use App\Models\Contact;
 use App\Models\Deal;
+use App\Models\Invoice;
 use App\Models\Plan;
 use App\Models\Product;
 use App\Models\QuickReply;
@@ -80,6 +82,7 @@ class DatabaseSeeder extends Seeder
                 'address' => 'Jl. Contoh No. 10, Jakarta',
                 'phone' => '021 555 0100',
                 'quote_tax_rate' => 11,
+                'payment_instructions' => "Transfer ke BCA 1234567890 a.n. PT Maju Jaya.\nKirim bukti transfernya lewat WhatsApp.",
                 'quote_terms' => "Pembayaran 50% di muka, sisanya setelah pekerjaan selesai.\nHarga sudah termasuk ongkos kirim.",
             ]);
 
@@ -135,6 +138,15 @@ class DatabaseSeeder extends Seeder
 
                 if ($index > 0) {
                     $quote->markSent(followUp: true);
+                }
+
+                // Satu penawaran yang sudah disetujui, dengan uang muka yang sudah dibayar dan pelunasan yang masih ditunggu.
+                if ($index === 2) {
+                    $quote->accept(closeDeal: false);
+                    $downPayment = Invoice::fromQuote($quote->fresh(), 50);
+                    $downPayment->markSent();
+                    $downPayment->recordPayment($downPayment->total, LocalTime::today(), InvoicePaymentMethod::Transfer);
+                    Invoice::fromQuote($quote->fresh())->markSent();
                 }
             });
         });

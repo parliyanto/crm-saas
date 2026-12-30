@@ -5,39 +5,41 @@ namespace App\Models;
 use App\Enums\ActivityType;
 use App\Enums\ApprovalStatus;
 use App\Enums\AutomationTrigger;
+use App\Enums\InvoiceStatus;
 use App\Enums\QuoteStatus;
 use App\Enums\StageType;
 use App\Models\Concerns\BelongsToWorkspace;
 use App\Models\Concerns\HasOwner;
 use App\Models\Concerns\RecordsHistory;
+use App\Models\Concerns\SalesDocument;
 use App\Support\AutomationRunner;
 use App\Support\LocalTime;
-use App\Support\Phone;
 use App\Support\QuoteApprovalNotifier;
 use App\Support\QuoteTotals;
 use App\Support\Rupiah;
 use Database\Factories\QuoteFactory;
 use DomainException;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 class Quote extends Model
 {
     /** @use HasFactory<QuoteFactory> */
-    use BelongsToWorkspace, HasFactory, HasOwner, RecordsHistory, SoftDeletes;
+    use BelongsToWorkspace, HasFactory, HasOwner, RecordsHistory, SalesDocument, SoftDeletes;
 
     protected const HISTORY = [
         'status' => 'Status', 'deal_id' => 'Deal', 'contact_id' => 'Kontak', 'company_id' => 'Perusahaan', 'owner_id' => 'Penanggung jawab',
         'issued_at' => 'Tanggal', 'valid_until' => 'Berlaku sampai', 'discount' => 'Diskon', 'tax_rate' => 'PPN',
         'notes' => 'Catatan untuk pelanggan', 'terms' => 'Syarat dan ketentuan',
     ];
+
+    public const NUMBER_PREFIX = 'PNW';
+
+    public const PUBLIC_ROUTE = 'quotes.public';
 
     public const VALID_DAYS = 14;
 
@@ -73,10 +75,7 @@ class Quote extends Model
     protected static function booted(): void
     {
         static::creating(function (self $quote): void {
-            $quote->issued_at ??= today(config('crm.timezone'))->toDateString();
             $quote->valid_until ??= $quote->issued_at->copy()->addDays(self::VALID_DAYS);
-            $quote->public_token = Str::random(40);
-            $quote->assignNumber();
         });
 
         static::saved(function (self $quote): void {
@@ -96,11 +95,6 @@ class Quote extends Model
         ];
     }
 
-    public function historyName(): string
-    {
-        return $this->number;
-    }
-
     public function items(): HasMany
     {
         return $this->hasMany(QuoteItem::class)->orderBy('position')->orderBy('id');
@@ -111,26 +105,15 @@ class Quote extends Model
         return $this->hasMany(Activity::class);
     }
 
+    public function invoices(): HasMany
+    {
+        return $this->hasMany(Invoice::class)->orderBy('id');
+    }
+
     /** Riwayat persetujuan harga, terbaru lebih dulu. */
     public function approvals(): HasMany
     {
         return $this->hasMany(QuoteApproval::class)->with(['requester', 'decider'])->latest('id');
-    }
-
-    // Penawaran lama tetap harus terbaca walau kontak atau deal-nya sudah dihapus.
-    public function deal(): BelongsTo
-    {
-        return $this->belongsTo(Deal::class)->withTrashed();
-    }
-
-    public function contact(): BelongsTo
-    {
-        return $this->belongsTo(Contact::class)->withTrashed();
-    }
-
-    public function company(): BelongsTo
-    {
-        return $this->belongsTo(Company::class)->withTrashed();
     }
 
     /** Menghitung ulang dari isi database, bukan dari objek yang mungkin sudah usang. */
@@ -146,6 +129,20 @@ class Quote extends Model
             'tax' => $totals->tax,
             'total' => $totals->total,
         ]);
+    }
+
+    /** Nilai setelah diskon, sebelum PPN. */
+    public function taxable(): int
+    {
+        return $this->total - $this->tax;
+    }
+
+    /** Bagian dari taxable() yang belum dibuatkan tagihan. Tagihan yang dibatalkan atau dihapus tidak dihitung. */
+    public function unbilled(): int
+    {
+        $billed = $this->invoices()->reorder()->where('status', '!=', InvoiceStatus::Cancelled)->sum(DB::raw('total - tax'));
+
+        return max(0, $this->taxable() - (int) $billed);
     }
 
     public function isExpired(): bool
@@ -269,26 +266,6 @@ class Quote extends Model
         });
     }
 
-    /**
-     * Menjalankan perubahan dengan isi terbaru dari database, satu per satu untuk penawaran yang sama.
-     *
-     * @template T
-     *
-     * @param  callable(): T  $callback
-     * @return T
-     */
-    private function locked(callable $callback): mixed
-    {
-        return DB::transaction(function () use ($callback): mixed {
-            self::withTrashed()->whereKey($this->getKey())->lockForUpdate()->first();
-            $this->refresh();
-            $result = $callback();
-            $this->unsetRelation('approvals');
-
-            return $result;
-        });
-    }
-
     /** @param bool $followUp jadwalkan follow-up untuk menanyakan keputusan pelanggan */
     public function markSent(bool $followUp = false): void
     {
@@ -341,36 +318,12 @@ class Quote extends Model
         });
     }
 
-    public function publicUrl(): string
-    {
-        return route('quotes.public', $this->public_token);
-    }
-
-    /** Dibuka pelanggan tanpa login, jadi belum ada workspace aktif. Draf tidak bisa dibuka. */
-    public static function findPublic(string $token): ?self
-    {
-        return self::withoutGlobalScopes()
-            ->with('workspace')
-            ->where('public_token', $token)
-            ->where('status', '!=', QuoteStatus::Draft)
-            ->whereNull('deleted_at')
-            ->whereHas('workspace', fn (Builder $query) => $query->accessible())
-            ->first();
-    }
-
     public function whatsappMessage(): string
     {
         return "Halo {$this->contact?->name},\n\n"
             ."Berikut penawaran {$this->number} dari {$this->workspace->name} senilai ".Rupiah::format($this->total)
             .", berlaku sampai {$this->valid_until->translatedFormat('j F Y')}:\n{$this->publicUrl()}\n\n"
             .'Silakan kabari kami kalau ada pertanyaan. Terima kasih.';
-    }
-
-    public function whatsappUrl(string $message): ?string
-    {
-        $url = Phone::whatsappUrl($this->contact?->phone);
-
-        return $url ? $url.'?text='.rawurlencode($message) : null;
     }
 
     /** @param array<string, mixed> $attributes */
@@ -393,18 +346,5 @@ class Quote extends Model
                 AutomationRunner::fire($trigger, $this->deal);
             }
         });
-    }
-
-    private function assignNumber(): void
-    {
-        // Baris workspace dikunci agar dua penawaran bersamaan tidak mendapat nomor sama.
-        Workspace::whereKey($this->workspace_id)->lockForUpdate()->first();
-
-        $this->number_year = $this->issued_at->year;
-        $this->number_sequence = 1 + (int) self::withoutGlobalScopes()
-            ->where('workspace_id', $this->workspace_id)
-            ->where('number_year', $this->number_year)
-            ->max('number_sequence');
-        $this->number = sprintf('PNW/%d/%04d', $this->number_year, $this->number_sequence);
     }
 }

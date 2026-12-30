@@ -2,46 +2,27 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\QuoteStatus;
+use App\Models\Invoice;
 use App\Models\Quote;
-use App\Support\CurrentWorkspace;
 use App\Support\QuoteDocument;
-use Closure;
-use Illuminate\Http\Response;
 
-/** Halaman penawaran untuk pelanggan. Token acak di tautan adalah kuncinya. */
-class PublicQuoteController extends Controller
+class PublicQuoteController extends PublicDocumentController
 {
-    private const HEADERS = [
-        'Cache-Control' => 'private, no-store',
-        'Referrer-Policy' => 'no-referrer',
-        'X-Robots-Tag' => 'noindex, nofollow',
-    ];
+    protected const MODEL = Quote::class;
 
-    public function show(string $token): Response
+    protected const DOCUMENT = QuoteDocument::class;
+
+    protected const NAME = 'Penawaran';
+
+    /** @param Quote $record */
+    protected function notice(Invoice|Quote $record): string
     {
-        return $this->respond($token, fn (Quote $quote) => response()->view('quotes.public', [
-            'quote' => $quote,
-            'document' => QuoteDocument::html($quote),
-        ]));
-    }
-
-    public function pdf(string $token): Response
-    {
-        return $this->respond($token, fn (Quote $quote) => response(QuoteDocument::pdf($quote), 200, [
-            'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'attachment; filename="'.QuoteDocument::filename($quote).'"',
-        ]));
-    }
-
-    /** @param Closure(Quote): Response $callback */
-    private function respond(string $token, Closure $callback): Response
-    {
-        $quote = Quote::findPublic($token);
-
-        $response = $quote
-            ? app(CurrentWorkspace::class)->run($quote->workspace, fn () => $callback($quote))
-            : response()->view('quotes.public', ['quote' => null], 404);
-
-        return $response->withHeaders(self::HEADERS);
+        return match (true) {
+            $record->isExpired() => "Masa berlaku penawaran ini sudah habis. Hubungi {$record->workspace->name} untuk harga terbaru.",
+            $record->status === QuoteStatus::Accepted => 'Penawaran ini sudah disetujui.',
+            $record->status === QuoteStatus::Rejected => 'Penawaran ini sudah ditutup.',
+            default => 'Berlaku sampai '.$record->valid_until->translatedFormat('j F Y'),
+        };
     }
 }

@@ -5,7 +5,6 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToWorkspace;
 use App\Support\ChangeLog;
 use App\Support\QuoteTotals;
-use App\Support\Rupiah;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -78,12 +77,9 @@ class QuoteItem extends Model
         ChangeLog::part(Quote::class, $this->quote_id, "item_{$this->id}", 'Barang', $from, $to);
     }
 
-    /** Contoh: "Kopi, 10 kg × Rp 100.000". */
     private function describe(): string
     {
-        $quantity = rtrim(rtrim(number_format((float) $this->quantity, 2, ',', '.'), '0'), ',');
-
-        return "{$this->description}, {$quantity} ".($this->unit ? "{$this->unit} " : '').'× '.Rupiah::format($this->unit_price);
+        return QuoteTotals::lineText($this->description, $this->quantity, $this->unit, $this->unit_price);
     }
 
     public function priceCut(): int

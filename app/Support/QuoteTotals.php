@@ -2,7 +2,7 @@
 
 namespace App\Support;
 
-/** Satu-satunya tempat menghitung penawaran; dipakai form, database, dan PDF. */
+/** Satu-satunya tempat menghitung penawaran dan tagihan; dipakai form, database, dan PDF. */
 final readonly class QuoteTotals
 {
     private function __construct(
@@ -47,6 +47,14 @@ final readonly class QuoteTotals
     public static function discountText(int $subtotal, int $discount): string
     {
         return self::percentText(self::discountPercent($subtotal, $discount)).' ('.Rupiah::format(min($discount, $subtotal)).')';
+    }
+
+    /** Contoh: "Kopi, 10 kg × Rp 100.000". */
+    public static function lineText(string $description, int|float|string $quantity, ?string $unit, int $unitPrice): string
+    {
+        $quantity = rtrim(rtrim(number_format((float) $quantity, 2, ',', '.'), '0'), ',');
+
+        return "{$description}, {$quantity} ".($unit ? "{$unit} " : '').'× '.Rupiah::format($unitPrice);
     }
 
     public static function percentText(int|float|string $percent): string

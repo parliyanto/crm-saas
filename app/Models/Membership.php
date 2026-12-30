@@ -37,13 +37,13 @@ class Membership extends Model
         });
     }
 
-    /** Mengeluarkan anggota; kontak, deal, penawaran, tiket, dan target miliknya dialihkan ke $heir. */
+    /** Mengeluarkan anggota; kontak, deal, penawaran, tagihan, tiket, dan target miliknya dialihkan ke $heir. */
     public function removeAndTransferTo(User $heir): void
     {
         ChangeLog::as('pengalihan data anggota yang keluar', fn () => DB::transaction(function () use ($heir): void {
             $this->ensureNotLastAdmin();
 
-            foreach ([Contact::class, Deal::class, Quote::class, Ticket::class] as $model) {
+            foreach ([Contact::class, Deal::class, Quote::class, Invoice::class, Ticket::class] as $model) {
                 ChangeLog::transferring($model, $this->user, $heir);
                 $model::withTrashed()
                     ->where('owner_id', $this->user_id)

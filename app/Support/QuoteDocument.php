@@ -2,33 +2,32 @@
 
 namespace App\Support;
 
+use App\Enums\QuoteStatus;
+use App\Models\Invoice;
 use App\Models\Quote;
-use Barryvdh\DomPDF\Facade\Pdf;
 
-/** Dokumen penawaran: isi yang sama untuk pratinjau, halaman pelanggan, dan PDF. */
-class QuoteDocument
+class QuoteDocument extends CustomerDocument
 {
-    public static function html(Quote $quote, bool $forPdf = false): string
+    /** @param Quote $record */
+    protected static function content(Invoice|Quote $record): array
     {
-        $quote->loadMissing(['workspace', 'contact', 'company', 'owner', 'items']);
-
-        return view('quotes.document', [
-            'quote' => $quote,
-            'workspace' => $quote->workspace,
-            'forPdf' => $forPdf,
-        ])->render();
+        return [
+            'title' => 'Penawaran',
+            'heading' => 'Penawaran Harga',
+            'stamp' => $record->status === QuoteStatus::Draft ? 'DRAF: belum dikirim ke pelanggan' : null,
+            'isGoodNews' => false,
+            'details' => [
+                'Tanggal' => $record->issued_at->translatedFormat('j F Y'),
+                'Berlaku sampai' => $record->valid_until->translatedFormat('j F Y'),
+                'Dibuat oleh' => $record->owner?->name,
+            ],
+            'afterTotal' => [],
+            'blocks' => ['Catatan' => $record->notes, 'Syarat dan ketentuan' => $record->terms],
+        ];
     }
 
-    public static function pdf(Quote $quote): string
+    public static function filename(Invoice|Quote $record): string
     {
-        return Pdf::loadHTML(self::html($quote, forPdf: true))
-            ->setPaper('a4')
-            ->setOption(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'isFontSubsettingEnabled' => true])
-            ->output();
-    }
-
-    public static function filename(Quote $quote): string
-    {
-        return 'Penawaran-'.str_replace('/', '-', $quote->number).'.pdf';
+        return 'Penawaran-'.str_replace('/', '-', $record->number).'.pdf';
     }
 }

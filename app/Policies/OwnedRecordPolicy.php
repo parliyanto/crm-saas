@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Models\Contact;
 use App\Models\Deal;
+use App\Models\Invoice;
 use App\Models\Quote;
 use App\Models\Ticket;
 use App\Models\User;
@@ -16,7 +17,7 @@ abstract class OwnedRecordPolicy
         return $user->currentRole() !== null;
     }
 
-    public function view(User $user, Contact|Deal|Quote|Ticket $record): bool
+    public function view(User $user, Contact|Deal|Invoice|Quote|Ticket $record): bool
     {
         $role = $user->roleIn($record->workspace_id);
 
@@ -29,17 +30,17 @@ abstract class OwnedRecordPolicy
         return $user->currentRole() !== null;
     }
 
-    public function update(User $user, Contact|Deal|Quote|Ticket $record): bool
+    public function update(User $user, Contact|Deal|Invoice|Quote|Ticket $record): bool
     {
         return $this->view($user, $record);
     }
 
-    public function delete(User $user, Contact|Deal|Quote|Ticket $record): bool
+    public function delete(User $user, Contact|Deal|Invoice|Quote|Ticket $record): bool
     {
         return (bool) $user->roleIn($record->workspace_id)?->managesAllRecords();
     }
 
-    public function restore(User $user, Contact|Deal|Quote|Ticket $record): bool
+    public function restore(User $user, Contact|Deal|Invoice|Quote|Ticket $record): bool
     {
         return $this->delete($user, $record);
     }

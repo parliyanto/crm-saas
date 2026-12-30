@@ -178,7 +178,7 @@ class DealResource extends Resource
 
     public static function getRelations(): array
     {
-        return [ActivitiesRelationManager::class, RelationManagers\QuotesRelationManager::class];
+        return [ActivitiesRelationManager::class, RelationManagers\QuotesRelationManager::class, RelationManagers\InvoicesRelationManager::class];
     }
 
     public static function getPages(): array

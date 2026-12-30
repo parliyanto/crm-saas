@@ -5,11 +5,13 @@ namespace App\Enums;
 use App\Filament\Resources\Companies\CompanyResource;
 use App\Filament\Resources\Contacts\ContactResource;
 use App\Filament\Resources\Deals\DealResource;
+use App\Filament\Resources\Invoices\InvoiceResource;
 use App\Filament\Resources\Quotes\QuoteResource;
 use App\Filament\Resources\Tickets\TicketResource;
 use App\Models\Company;
 use App\Models\Contact;
 use App\Models\Deal;
+use App\Models\Invoice;
 use App\Models\Product;
 use App\Models\Quote;
 use App\Models\Ticket;
@@ -23,6 +25,7 @@ enum HistorySubject: string implements HasLabel
     case Company = 'company';
     case Deal = 'deal';
     case Quote = 'quote';
+    case Invoice = 'invoice';
     case Product = 'product';
     case Ticket = 'ticket';
 
@@ -40,6 +43,7 @@ enum HistorySubject: string implements HasLabel
             self::Company => Company::class,
             self::Deal => Deal::class,
             self::Quote => Quote::class,
+            self::Invoice => Invoice::class,
             self::Product => Product::class,
             self::Ticket => Ticket::class,
         };
@@ -52,6 +56,7 @@ enum HistorySubject: string implements HasLabel
             self::Company => 'Perusahaan',
             self::Deal => 'Deal',
             self::Quote => 'Penawaran',
+            self::Invoice => 'Tagihan',
             self::Product => 'Produk',
             self::Ticket => 'Tiket',
         };
@@ -65,6 +70,7 @@ enum HistorySubject: string implements HasLabel
             self::Company => CompanyResource::getUrl('edit', ['record' => $id]),
             self::Deal => DealResource::getUrl('edit', ['record' => $id]),
             self::Quote => QuoteResource::getUrl('view', ['record' => $id]),
+            self::Invoice => InvoiceResource::getUrl('view', ['record' => $id]),
             self::Ticket => TicketResource::getUrl('edit', ['record' => $id]),
             self::Product => null,
         };

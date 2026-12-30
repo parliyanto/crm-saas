@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\ActivityController;
 use App\Http\Controllers\Api\CompanyController;
 use App\Http\Controllers\Api\ContactController;
 use App\Http\Controllers\Api\DealController;
+use App\Http\Controllers\Api\InvoiceController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\QuoteController;
 use App\Http\Controllers\Api\ReferenceController;
@@ -20,7 +21,7 @@ Route::middleware([AuthenticateApiKey::class, 'throttle:api', ReplayIdempotentRe
     Route::get('/tags', [ReferenceController::class, 'tags']);
     Route::get('/custom-fields', [ReferenceController::class, 'customFields']);
 
-    foreach ([ContactController::class, CompanyController::class, DealController::class, ProductController::class, TicketController::class, ActivityController::class, QuoteController::class] as $controller) {
+    foreach ([ContactController::class, CompanyController::class, DealController::class, ProductController::class, TicketController::class, ActivityController::class, QuoteController::class, InvoiceController::class] as $controller) {
         Route::prefix($controller::PATH)->group(function () use ($controller): void {
             $methods = $controller::METHODS;
 

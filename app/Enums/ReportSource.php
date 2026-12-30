@@ -4,10 +4,12 @@ namespace App\Enums;
 
 use App\Filament\Resources\Contacts\ContactResource;
 use App\Filament\Resources\Deals\DealResource;
+use App\Filament\Resources\Invoices\InvoiceResource;
 use App\Filament\Resources\Quotes\QuoteResource;
 use App\Filament\Resources\Tickets\TicketResource;
 use App\Models\Contact;
 use App\Models\Deal;
+use App\Models\Invoice;
 use App\Models\Quote;
 use App\Models\Ticket;
 use Filament\Support\Contracts\HasLabel;
@@ -19,6 +21,7 @@ enum ReportSource: string implements HasLabel
     case Deal = 'deal';
     case Contact = 'contact';
     case Quote = 'quote';
+    case Invoice = 'invoice';
     case Ticket = 'ticket';
 
     public function getLabel(): string
@@ -27,6 +30,7 @@ enum ReportSource: string implements HasLabel
             self::Deal => 'Deal',
             self::Contact => 'Kontak',
             self::Quote => 'Penawaran',
+            self::Invoice => 'Tagihan',
             self::Ticket => 'Tiket',
         };
     }
@@ -38,6 +42,7 @@ enum ReportSource: string implements HasLabel
             self::Deal => Deal::class,
             self::Contact => Contact::class,
             self::Quote => Quote::class,
+            self::Invoice => Invoice::class,
             self::Ticket => Ticket::class,
         };
     }
@@ -47,7 +52,7 @@ enum ReportSource: string implements HasLabel
         return match ($this) {
             self::Deal => CustomFieldEntity::Deal,
             self::Contact => CustomFieldEntity::Contact,
-            self::Quote => null,
+            self::Quote, self::Invoice => null,
             self::Ticket => CustomFieldEntity::Ticket,
         };
     }
@@ -58,6 +63,7 @@ enum ReportSource: string implements HasLabel
             self::Deal => DealResource::getUrl('edit', ['record' => $id]),
             self::Contact => ContactResource::getUrl('edit', ['record' => $id]),
             self::Quote => QuoteResource::getUrl('view', ['record' => $id]),
+            self::Invoice => InvoiceResource::getUrl('view', ['record' => $id]),
             self::Ticket => TicketResource::getUrl('edit', ['record' => $id]),
         };
     }

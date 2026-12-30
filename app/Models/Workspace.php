@@ -31,7 +31,7 @@ class Workspace extends Model
     ];
 
     protected $fillable = [
-        'name', 'address', 'phone', 'email', 'tax_id', 'quote_tax_rate', 'quote_terms',
+        'name', 'address', 'phone', 'email', 'tax_id', 'quote_tax_rate', 'quote_terms', 'payment_instructions',
     ];
 
     protected $attributes = ['quote_tax_rate' => 0, 'suspended_at' => null, 'plan_id' => null, 'active_until' => null, 'billing_notice' => null, 'ticket_hours' => null, 'discount_limit' => null, 'approve_off_catalog' => false];
@@ -167,6 +167,11 @@ class Workspace extends Model
     public function deals(): HasMany
     {
         return $this->hasMany(Deal::class);
+    }
+
+    public function invoices(): HasMany
+    {
+        return $this->hasMany(Invoice::class);
     }
 
     public function quotes(): HasMany

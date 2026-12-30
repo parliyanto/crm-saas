@@ -4,6 +4,7 @@ use App\Http\Controllers\ApiDocsController;
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\InviteLinkController;
+use App\Http\Controllers\PublicInvoiceController;
 use App\Http\Controllers\PublicQuoteController;
 use Filament\Http\Middleware\Authenticate;
 use Illuminate\Support\Facades\Route;
@@ -21,6 +22,8 @@ Route::middleware('throttle:30,1')->group(function (): void {
     // Dibuka pelanggan dari tautan WhatsApp, tanpa login.
     Route::get('/penawaran/{token}', [PublicQuoteController::class, 'show'])->name('quotes.public');
     Route::get('/penawaran/{token}/pdf', [PublicQuoteController::class, 'pdf'])->name('quotes.public.pdf');
+    Route::get('/tagihan/{token}', [PublicInvoiceController::class, 'show'])->name('invoices.public');
+    Route::get('/tagihan/{token}/pdf', [PublicInvoiceController::class, 'pdf'])->name('invoices.public.pdf');
 });
 
 // Di luar panel, karena perusahaan yang aksesnya tertutup juga harus bisa membayar.

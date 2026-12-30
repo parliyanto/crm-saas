@@ -4,10 +4,10 @@ namespace App\Filament\Resources\Quotes;
 
 use App\Enums\ApprovalStatus;
 use App\Enums\QuoteStatus;
+use App\Filament\Resources\Invoices\InvoiceResource;
+use App\Filament\Support\DocumentForm;
 use App\Filament\Support\Fields;
-use App\Models\Contact;
-use App\Models\Deal;
-use App\Models\Product;
+use App\Models\Invoice;
 use App\Models\Quote;
 use App\Models\QuoteApproval;
 use App\Models\QuoteItem;
@@ -23,19 +23,13 @@ use Filament\Actions\EditAction;
 use Filament\Actions\RestoreAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
-use Filament\Forms\Components\Hidden;
-use Filament\Forms\Components\Repeater;
-use Filament\Forms\Components\Repeater\TableColumn;
-use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
-use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\RepeatableEntry\TableColumn as EntryColumn;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
-use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -47,7 +41,6 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Str;
 use UnitEnum;
 
 class QuoteResource extends Resource
@@ -68,52 +61,12 @@ class QuoteResource extends Resource
 
     public static function form(Schema $schema): Schema
     {
+        [$catalog, $items] = DocumentForm::items(tracksCatalog: true);
+        [$discount, $taxRate, $total] = DocumentForm::totalsFields();
+
         return $schema->components([
             Section::make('Pelanggan')->columns(2)->columnSpanFull()->components([
-                Select::make('deal_id')
-                    ->label('Deal')
-                    ->relationship(
-                        'deal',
-                        'title',
-                        fn (Builder $query, ?Quote $record) => Fields::visibleOrSelected($record?->deal_id)($query),
-                    )
-                    ->default(fn (): ?int => self::sourceDeal()?->id)
-                    ->searchable()
-                    ->preload()
-                    ->live()
-                    ->afterStateUpdated(function (?string $state, Set $set): void {
-                        if ($deal = self::visibleDeal($state)) {
-                            $set('contact_id', $deal->contact_id);
-                            $set('company_id', $deal->company_id);
-                        }
-                    })
-                    ->columnSpanFull(),
-                Select::make('contact_id')
-                    ->label('Kontak')
-                    ->relationship(
-                        'contact',
-                        'name',
-                        fn (Builder $query, Get $get, ?Quote $record) => Fields::visibleOrSelected(
-                            $record?->contact_id,
-                            self::visibleDeal($get('deal_id'))?->contact_id,
-                        )($query),
-                    )
-                    ->default(fn (): ?int => self::sourceDeal()?->contact_id)
-                    ->searchable(['name', 'phone', 'email'])
-                    ->preload()
-                    ->live()
-                    ->afterStateUpdated(function (?string $state, Get $get, Set $set): void {
-                        if ($state && blank($get('company_id'))) {
-                            $set('company_id', Contact::find($state)?->company_id);
-                        }
-                    })
-                    ->required(),
-                Select::make('company_id')
-                    ->label('Perusahaan')
-                    ->relationship('company', 'name')
-                    ->default(fn (): ?int => self::sourceDeal()?->company_id)
-                    ->searchable()
-                    ->preload(),
+                ...DocumentForm::parties(),
                 DatePicker::make('issued_at')
                     ->label('Tanggal')
                     ->default(fn (): string => today(config('crm.timezone'))->toDateString())
@@ -123,122 +76,27 @@ class QuoteResource extends Resource
                     ->default(fn (): string => today(config('crm.timezone'))->addDays(Quote::VALID_DAYS)->toDateString())
                     ->afterOrEqual('issued_at')
                     ->required(),
-                Fields::owner()->default(fn (): ?int => self::sourceDeal()?->owner_id ?? auth()->id()),
+                DocumentForm::owner(),
             ]),
             Section::make('Item')->columnSpanFull()->components([
-                Select::make('catalog')
-                    ->label('Ambil dari katalog')
-                    ->placeholder('Pilih atau cari produk')
-                    ->visible(fn (): bool => Product::exists())
-                    ->options(fn (): array => self::catalog())
-                    ->getSearchResultsUsing(fn (string $search): array => self::catalog($search))
-                    ->searchable()
-                    ->helperText(fn (): ?string => ! self::isManager() && self::workspace()?->discount_limit !== null && self::workspace()->approve_off_catalog
-                        ? 'Barang di luar katalog perlu disetujui manajer sebelum penawaran dikirim.'
-                        : null)
-                    ->noSearchResultsMessage('Tidak ada di katalog. Bisa diketik langsung lewat Tambah item.')
-                    ->dehydrated(false)
-                    ->live()
-                    ->afterStateUpdated(function (mixed $state, Get $get, Set $set): void {
-                        $set('catalog', null);
-
-                        if (is_numeric($state) && ($product = Product::find((int) $state))) {
-                            // Baris yang masih kosong atau masih isian awal dari deal diganti, supaya totalnya tidak dobel.
-                            $items = collect($get('items'))->reject(self::isUntouched(...));
-                            $set('items', [...$items, (string) Str::uuid() => $product->toQuoteItem()]);
-                        }
-                    }),
-                Repeater::make('items')
-                    ->hiddenLabel()
-                    ->relationship()
-                    ->orderColumn('position')
-                    ->table([
-                        TableColumn::make('Keterangan')->markAsRequired(),
-                        TableColumn::make('Jumlah')->markAsRequired()->width('7rem'),
-                        TableColumn::make('Satuan')->width('7rem'),
-                        TableColumn::make('Harga satuan')->markAsRequired()->width('13rem'),
-                        TableColumn::make('Total')->width('9rem'),
-                    ])
-                    ->schema([
-                        Hidden::make('product_id')
-                            ->dehydrateStateUsing(fn (mixed $state): ?int => is_numeric($state) ? Product::whereKey((int) $state)->value('id') : null),
-                        // Hanya untuk tampilan. Yang tersimpan selalu diambil dari katalog oleh QuoteItem.
-                        Hidden::make('list_price')->dehydrated(false),
-                        Hidden::make('prefilled')->dehydrated(false),
-                        TextInput::make('description')->label('Keterangan')->required()->maxLength(500),
-                        TextInput::make('quantity')
-                            ->label('Jumlah')
-                            ->numeric()
-                            ->step(0.01)
-                            ->minValue(0.01)
-                            ->maxValue(99_999)
-                            ->default(1)
-                            ->required()
-                            ->live(onBlur: true),
-                        TextInput::make('unit')->label('Satuan')->maxLength(20)->placeholder('unit'),
-                        Fields::rupiah('unit_price')
-                            ->label('Harga satuan')
-                            ->live(onBlur: true)
-                            ->helperText(fn (Get $get): ?string => self::priceCut($get('quantity'), $get('unit_price'), $get('list_price')) > 0
-                                ? 'Katalog '.Rupiah::format((int) $get('list_price'))
-                                : null),
-                        TextEntry::make('line_total_preview')
-                            ->hiddenLabel()
-                            ->state(fn (Get $get): string => Rupiah::format(self::line($get('quantity'), $get('unit_price')))),
-                    ])
-                    ->default(function (): array {
-                        $deal = self::sourceDeal();
-                        $item = [
-                            'description' => $deal?->title,
-                            'quantity' => 1,
-                            'unit' => null,
-                            'unit_price' => $deal->value ?? 0,
-                        ];
-
-                        return [[...$item, 'prefilled' => self::fingerprint($item)]];
-                    })
-                    ->minItems(1)
-                    ->maxItems(100)
-                    ->addActionLabel('Tambah item'),
+                $catalog->helperText(fn (): ?string => ! self::isManager() && self::workspace()?->discount_limit !== null && self::workspace()->approve_off_catalog
+                    ? 'Barang di luar katalog perlu disetujui manajer sebelum penawaran dikirim.'
+                    : null),
+                $items,
             ]),
             Section::make('Ringkasan')->columns(3)->columnSpanFull()->components([
-                Fields::rupiah('discount')
-                    ->label('Diskon')
-                    ->live(onBlur: true)
-                    ->hint(function (Get $get): ?string {
-                        $totals = self::totals($get);
+                $discount->helperText(function (Get $get): ?string {
+                    $limit = self::workspace()?->discount_limit;
+                    $totals = DocumentForm::totals($get);
+                    $cut = collect($get('items'))->sum(fn (array $item): int => DocumentForm::priceCut($item['quantity'] ?? 0, $item['unit_price'] ?? 0, $item['list_price'] ?? null));
 
-                        return $totals->discount > 0 ? QuoteTotals::percentText(QuoteTotals::discountPercent($totals->subtotal, $totals->discount)) : null;
-                    })
-                    ->helperText(function (Get $get): ?string {
-                        $limit = self::workspace()?->discount_limit;
-                        $totals = self::totals($get);
-                        $cut = collect($get('items'))->sum(fn (array $item): int => self::priceCut($item['quantity'] ?? 0, $item['unit_price'] ?? 0, $item['list_price'] ?? null));
-
-                        return collect([
-                            $cut > 0 ? 'Dengan harga di bawah katalog, total potongannya '.QuoteTotals::discountText($totals->subtotal + $cut, $totals->discount + $cut).'.' : null,
-                            $limit === null || self::isManager() ? null : 'Di atas '.QuoteTotals::percentText($limit).' perlu disetujui manajer sebelum dikirim.',
-                        ])->filter()->join(' ') ?: null;
-                    })
-                    ->rule(fn (Get $get) => function (string $attribute, mixed $value, callable $fail) use ($get): void {
-                        if (Rupiah::parse($value) > self::totals($get)->subtotal) {
-                            $fail('Diskon tidak boleh melebihi subtotal.');
-                        }
-                    }),
-                TextInput::make('tax_rate')
-                    ->label('PPN')
-                    ->suffix('%')
-                    ->numeric()
-                    ->minValue(0)
-                    ->maxValue(100)
-                    ->default(fn () => app(CurrentWorkspace::class)->get()?->quote_tax_rate)
-                    ->required()
-                    ->live(onBlur: true),
-                TextEntry::make('total_preview')
-                    ->label('Total')
-                    ->weight('bold')
-                    ->size('lg')
-                    ->state(fn (Get $get): string => Rupiah::format(self::totals($get)->total)),
+                    return collect([
+                        $cut > 0 ? 'Dengan harga di bawah katalog, total potongannya '.QuoteTotals::discountText($totals->subtotal + $cut, $totals->discount + $cut).'.' : null,
+                        $limit === null || self::isManager() ? null : 'Di atas '.QuoteTotals::percentText($limit).' perlu disetujui manajer sebelum dikirim.',
+                    ])->filter()->join(' ') ?: null;
+                }),
+                $taxRate,
+                $total,
                 Textarea::make('notes')->label('Catatan untuk pelanggan')->rows(3)->maxLength(2000)->columnSpanFull(),
                 Textarea::make('terms')
                     ->label('Syarat dan ketentuan')
@@ -294,8 +152,29 @@ class QuoteResource extends Resource
                                 ->placeholder('–'),
                         ]),
                 ]),
+            Section::make('Tagihan')
+                ->columnSpanFull()
+                ->visible(fn (Quote $record): bool => $record->invoices->isNotEmpty())
+                ->components([
+                    RepeatableEntry::make('invoices')
+                        ->hiddenLabel()
+                        ->table([
+                            EntryColumn::make('Nomor'),
+                            EntryColumn::make('Total'),
+                            EntryColumn::make('Status'),
+                            EntryColumn::make('Jatuh tempo'),
+                        ])
+                        ->schema([
+                            TextEntry::make('number')
+                                ->color('primary')
+                                ->url(fn (Invoice $record): ?string => auth()->user()->can('view', $record) ? InvoiceResource::getUrl('view', ['record' => $record]) : null),
+                            TextEntry::make('total')->formatStateUsing(fn (int $state): string => Rupiah::format($state)),
+                            InvoiceResource::statusBadge(TextEntry::make('status')),
+                            TextEntry::make('due_date')->date('j M Y'),
+                        ]),
+                ]),
             Section::make()->columnSpanFull()->components([
-                View::make('quotes.frame')->viewData(fn (Quote $record): array => [
+                View::make('documents.frame')->viewData(fn (Quote $record): array => [
                     'document' => QuoteDocument::html($record),
                 ]),
             ]),
@@ -450,59 +329,8 @@ class QuoteResource extends Resource
         return ($user->name ?? 'Mantan anggota').', '.$time->copy()->timezone(config('crm.timezone'))->translatedFormat('j M Y H.i');
     }
 
-    /** Deal asal saat halaman dibuka dari tombol "Buat penawaran". */
-    private static function sourceDeal(): ?Deal
-    {
-        return self::visibleDeal(request()->query('deal'));
-    }
-
-    private static function visibleDeal(mixed $id): ?Deal
-    {
-        return is_numeric($id) ? Deal::query()->visibleTo(auth()->user())->find((int) $id) : null;
-    }
-
-    /** @return array<int, string> */
-    private static function catalog(string $search = ''): array
-    {
-        return Product::query()->matching($search)->orderBy('name')->limit(50)->get()
-            ->mapWithKeys(fn (Product $product): array => [$product->id => $product->label()])
-            ->all();
-    }
-
-    /** Baris kosong, atau baris isian awal yang belum disentuh pengguna. */
-    private static function isUntouched(array $item): bool
-    {
-        return (blank($item['description'] ?? null) && Rupiah::parse($item['unit_price'] ?? 0) === 0)
-            || (filled($item['prefilled'] ?? null) && $item['prefilled'] === self::fingerprint($item));
-    }
-
-    /** @param array<string, mixed> $item */
-    private static function fingerprint(array $item): string
-    {
-        return implode('|', [$item['description'] ?? '', (float) ($item['quantity'] ?? 0), $item['unit'] ?? '', Rupiah::parse($item['unit_price'] ?? 0)]);
-    }
-
-    private static function line(mixed $quantity, mixed $unitPrice): int
-    {
-        return QuoteTotals::line(is_numeric($quantity) ? $quantity : 0, Rupiah::parse($unitPrice));
-    }
-
-    private static function priceCut(mixed $quantity, mixed $unitPrice, mixed $listPrice): int
-    {
-        return QuoteTotals::priceCut(is_numeric($quantity) ? $quantity : 0, Rupiah::parse($unitPrice), is_numeric($listPrice) ? (int) $listPrice : null);
-    }
-
     private static function workspace(): ?Workspace
     {
         return app(CurrentWorkspace::class)->get();
-    }
-
-    private static function totals(Get $get): QuoteTotals
-    {
-        return QuoteTotals::from(
-            collect($get('items'))->map(fn (array $item): int => self::line($item['quantity'] ?? 0, $item['unit_price'] ?? 0)),
-            Rupiah::parse($get('discount')),
-            is_numeric($get('tax_rate')) ? $get('tax_rate') : 0,
-        );
     }
 }

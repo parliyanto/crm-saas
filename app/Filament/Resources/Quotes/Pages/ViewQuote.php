@@ -3,34 +3,34 @@
 namespace App\Filament\Resources\Quotes\Pages;
 
 use App\Enums\QuoteStatus;
+use App\Filament\Resources\Invoices\InvoiceResource;
 use App\Filament\Resources\Quotes\QuoteResource;
 use App\Filament\Support\HistoryAction;
-use App\Models\Chat;
+use App\Filament\Support\SendsDocument;
+use App\Models\Invoice;
 use App\Models\Quote;
-use App\Models\WhatsAppConnection;
+use App\Support\LocalTime;
 use App\Support\QuoteDocument;
-use App\Support\WhatsApp\Attachment;
-use App\Support\WhatsApp\GraphError;
-use App\Support\WhatsApp\Messenger;
-use Closure;
-use DomainException;
+use App\Support\Rupiah;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\RestoreAction;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
-use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Support\Icons\Heroicon;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Js;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** @method Quote getRecord() */
 class ViewQuote extends ViewRecord
 {
+    use SendsDocument;
+
     protected static string $resource = QuoteResource::class;
 
     public function getTitle(): string
@@ -111,41 +111,9 @@ class ViewQuote extends ViewRecord
                 ->requiresConfirmation()
                 ->modalDescription('Penawaran bisa diubah lagi. Permintaan baru bisa dikirim setelahnya.')
                 ->action(fn () => $this->change('Permintaan dibatalkan', fn (Quote $quote) => $quote->cancelApproval(auth()->user()))),
-            Action::make('whatsapp')
+            $this->whatsappAction('Penawaran ditandai terkirim dan isinya terkunci.', [$this->followUpToggle()])
                 ->label(fn (): string => $this->is(QuoteStatus::Draft) ? 'Kirim lewat WhatsApp' : 'Kirim ulang')
-                ->icon(Heroicon::OutlinedPaperAirplane)
-                ->visible(fn (): bool => $this->is(QuoteStatus::Sent) || $this->canSend())
-                ->disabled(fn (): bool => ! $this->openChat() && $this->getRecord()->whatsappUrl('') === null)
-                ->tooltip(fn (): ?string => ! $this->openChat() && $this->getRecord()->whatsappUrl('') === null
-                    ? 'Kontak ini belum punya nomor WhatsApp'
-                    : null)
-                ->modalHeading(fn (): string => "Kirim ke {$this->getRecord()->contact?->name}")
-                ->modalDescription(fn (): string => ($this->openChat()
-                    ? 'PDF penawaran dikirim langsung dari nomor WhatsApp perusahaan, dengan pesan di bawah ini sebagai keterangannya.'
-                    : "WhatsApp di perangkat Anda akan terbuka ke {$this->getRecord()->contact?->phone}.")
-                    .' Penawaran ditandai terkirim dan isinya terkunci.')
-                ->modalSubmitActionLabel(fn (): string => $this->openChat() ? 'Kirim' : 'Buka WhatsApp')
-                ->fillForm(fn (): array => [
-                    'message' => $this->getRecord()->whatsappMessage(),
-                    'follow_up' => true,
-                ])
-                ->schema([
-                    Textarea::make('message')->label('Pesan')->rows(9)->required()->maxLength(fn (): int => $this->openChat() ? Attachment::MAX_CAPTION : 2000),
-                    $this->followUpToggle(),
-                ])
-                ->action(function (array $data, Action $action): void {
-                    if ($chat = $this->openChat()) {
-                        $this->sendToChat($chat, $data, $action);
-
-                        return;
-                    }
-
-                    $this->getRecord()->markSent($data['follow_up'] ?? false);
-                    $url = Js::from($this->getRecord()->whatsappUrl($data['message']));
-
-                    // Jika tab baru diblokir browser, WhatsApp dibuka di tab ini.
-                    $this->js("const tab = window.open({$url}, '_blank'); if (tab) { tab.opener = null } else { window.location.href = {$url} }");
-                }),
+                ->visible(fn (): bool => $this->is(QuoteStatus::Sent) || $this->canSend()),
             Action::make('accept')
                 ->label('Disetujui')
                 ->icon(Heroicon::OutlinedCheckCircle)
@@ -164,19 +132,8 @@ class ViewQuote extends ViewRecord
                     'Penawaran disetujui',
                     fn (Quote $quote) => $quote->accept($this->canCloseDeal() && ($data['close_deal'] ?? false)),
                 )),
-            Action::make('pdf')
-                ->label('Unduh PDF')
-                ->icon(Heroicon::OutlinedArrowDownTray)
-                ->color('gray')
-                ->action(function (): StreamedResponse {
-                    $pdf = QuoteDocument::pdf($this->getRecord());
-
-                    return response()->streamDownload(
-                        fn () => print ($pdf),
-                        QuoteDocument::filename($this->getRecord()),
-                        ['Content-Type' => 'application/pdf'],
-                    );
-                }),
+            $this->billAction(),
+            $this->pdfAction(),
             EditAction::make(),
             ActionGroup::make([
                 Action::make('publicLink')
@@ -215,38 +172,63 @@ class ViewQuote extends ViewRecord
         ];
     }
 
-    /** Chat yang masih bisa dibalas langsung dari CRM. Selain itu, penawaran dikirim lewat WhatsApp di perangkat. */
-    private function openChat(): ?Chat
+    protected function document(): string
     {
-        $contact = $this->getRecord()->contact;
-        $chat = $contact ? Chat::latestFor($contact) : null;
-
-        return $chat?->isWindowOpen()
-            && WhatsAppConnection::current()
-            && Chat::visibleTo(auth()->user())->whereKey($chat->getKey())->exists() ? $chat : null;
+        return QuoteDocument::class;
     }
 
-    /** @param array<string, mixed> $data */
-    private function sendToChat(Chat $chat, array $data, Action $action): void
+    protected function markAsSent(array $data): void
     {
-        $quote = $this->getRecord();
+        $this->getRecord()->markSent($data['follow_up'] ?? false);
+    }
 
-        try {
-            // Kalau gagal terkirim, penawaran tetap berstatus semula.
-            DB::transaction(function () use ($chat, $data, $quote): void {
-                $quote->markSent($data['follow_up'] ?? false);
+    /** Seluruhnya, uang muka dulu, atau sisanya setelah uang muka ditagih. */
+    private function billAction(): Action
+    {
+        return Action::make('bill')
+            ->label('Buat tagihan')
+            ->icon(Heroicon::OutlinedBanknotes)
+            ->visible(fn (): bool => $this->is(QuoteStatus::Accepted) && $this->getRecord()->unbilled() > 0)
+            ->modalDescription('Tagihannya dibuat sebagai draf, jadi masih bisa diperiksa dan diubah sebelum dikirim.')
+            ->modalSubmitActionLabel('Buat tagihan')
+            ->modalWidth('lg')
+            ->schema([
+                Radio::make('part')
+                    ->label('Yang ditagih')
+                    ->options(function (): array {
+                        $quote = $this->getRecord();
+                        $isStarted = $quote->unbilled() < $quote->taxable();
 
-                // Setelah markSent(), supaya PDF-nya tidak bertuliskan DRAF.
-                $pdf = Attachment::pdf(QuoteDocument::filename($quote), QuoteDocument::pdf($quote));
-                app(Messenger::class)->file($chat, $pdf, trim($data['message']), auth()->user());
+                        return [
+                            'rest' => $isStarted ? 'Sisanya, '.Rupiah::format($quote->unbilled()).' sebelum PPN' : 'Seluruh penawaran',
+                            'percent' => $isStarted ? 'Sebagian lagi' : 'Uang muka (DP)',
+                        ];
+                    })
+                    ->default('rest')
+                    ->required()
+                    ->live(),
+                TextInput::make('percent')
+                    ->label('Persentase dari nilai penawaran')
+                    ->suffix('%')
+                    ->numeric()
+                    ->step(0.01)
+                    ->minValue(0.01)
+                    ->maxValue(100)
+                    ->default(50)
+                    ->required()
+                    ->visible(fn (Get $get): bool => $get('part') === 'percent'),
+                DatePicker::make('due_date')
+                    ->label('Jatuh tempo')
+                    ->default(fn (): string => LocalTime::today()->addDays(Invoice::DUE_DAYS)->toDateString())
+                    ->minDate(fn (): string => LocalTime::today()->toDateString())
+                    ->required(),
+            ])
+            ->action(function (array $data): void {
+                $this->change('Tagihan dibuat', function (Quote $quote) use ($data): void {
+                    $invoice = Invoice::fromQuote($quote, $data['part'] === 'percent' ? (float) $data['percent'] : null, $data['due_date']);
+                    $this->redirect(InvoiceResource::getUrl('view', ['record' => $invoice]));
+                });
             });
-        } catch (GraphError $error) {
-            $quote->refresh();
-            Notification::make()->danger()->title('Penawaran belum terkirim')->body($error->getMessage())->send();
-            $action->halt();
-        }
-
-        Notification::make()->success()->title('Penawaran terkirim lewat WhatsApp')->send();
     }
 
     private function followUpToggle(): Toggle
@@ -282,21 +264,5 @@ class ViewQuote extends ViewRecord
         $deal = $this->getRecord()->deal;
 
         return $deal !== null && ! $deal->trashed() && auth()->user()->can('update', $deal);
-    }
-
-    /** @param Closure(Quote): mixed $callback */
-    private function change(string $message, Closure $callback): void
-    {
-        try {
-            $callback($this->getRecord());
-        } catch (DomainException $error) {
-            // Misalnya sudah lebih dulu diputuskan rekan lain di layar yang berbeda.
-            $this->getRecord()->refresh();
-            Notification::make()->warning()->title($error->getMessage())->send();
-
-            return;
-        }
-
-        Notification::make()->success()->title($message)->send();
     }
 }

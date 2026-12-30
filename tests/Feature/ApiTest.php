@@ -17,6 +17,7 @@ use App\Models\Company;
 use App\Models\Contact;
 use App\Models\CustomField;
 use App\Models\Deal;
+use App\Models\Invoice;
 use App\Models\Membership;
 use App\Models\Product;
 use App\Models\Quote;
@@ -373,6 +374,7 @@ class ApiTest extends TestCase
             Product::create(['name' => 'A', 'price' => 1]);
             $deal = Deal::factory()->create(['stage_id' => Stage::first()->id, 'contact_id' => $contact->id, 'owner_id' => $this->sari->id]);
             Quote::factory()->create(['deal_id' => $deal->id, 'contact_id' => $contact->id, 'owner_id' => $this->sari->id]);
+            Invoice::factory()->create(['deal_id' => $deal->id, 'contact_id' => $contact->id, 'owner_id' => $this->sari->id]);
             Ticket::factory()->create(['contact_id' => $contact->id, 'owner_id' => $this->sari->id]);
             Activity::create(['type' => 'other', 'title' => 'A', 'contact_id' => $contact->id, 'owner_id' => $this->sari->id]);
         });

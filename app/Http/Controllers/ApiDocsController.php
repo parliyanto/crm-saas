@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\ApiController;
 use App\Http\Controllers\Api\CompanyController;
 use App\Http\Controllers\Api\ContactController;
 use App\Http\Controllers\Api\DealController;
+use App\Http\Controllers\Api\InvoiceController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\QuoteController;
 use App\Http\Controllers\Api\ReferenceController;
@@ -17,7 +18,7 @@ use Illuminate\Contracts\View\View;
 class ApiDocsController extends Controller
 {
     /** @var list<class-string<ApiController>> */
-    private const RESOURCES = [ContactController::class, CompanyController::class, DealController::class, ProductController::class, TicketController::class, ActivityController::class, QuoteController::class];
+    private const RESOURCES = [ContactController::class, CompanyController::class, DealController::class, ProductController::class, TicketController::class, ActivityController::class, QuoteController::class, InvoiceController::class];
 
     public function __invoke(): View
     {

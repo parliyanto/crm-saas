@@ -18,6 +18,7 @@ use App\Models\Company;
 use App\Models\Contact;
 use App\Models\CustomField;
 use App\Models\Deal;
+use App\Models\Invoice;
 use App\Models\Membership;
 use App\Models\Quote;
 use App\Models\Report;
@@ -197,6 +198,7 @@ class ReportTest extends TestCase
         $contact = Contact::factory()->create(['owner_id' => $this->sari->id, 'custom' => $custom(CustomFieldEntity::Contact)]);
         $deal = $this->deal('Deal', 100, attributes: ['contact_id' => $contact->id, 'expected_close_date' => '2026-03-31', 'custom' => $custom(CustomFieldEntity::Deal)]);
         Quote::factory()->create(['deal_id' => $deal->id, 'contact_id' => $contact->id, 'owner_id' => $this->sari->id]);
+        Invoice::factory()->create(['deal_id' => $deal->id, 'contact_id' => $contact->id, 'owner_id' => $this->sari->id]);
         Ticket::factory()->create(['contact_id' => $contact->id, 'owner_id' => $this->sari->id, 'custom' => $custom(CustomFieldEntity::Ticket)]);
 
         foreach (ReportSource::cases() as $source) {

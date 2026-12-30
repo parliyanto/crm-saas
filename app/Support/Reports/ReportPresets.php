@@ -18,6 +18,7 @@ class ReportPresets
         'pelanggan-terbesar' => ['Pelanggan terbesar', ['measure' => 'sum:value', 'group' => 'company', 'date_field' => 'closed_at', 'filters' => [['field' => 'result', 'values' => ['won']]], 'columns' => ['title', 'company', 'value', 'closed_at']]],
         'prospek-per-sumber' => ['Prospek baru per sumber', ['source' => 'contact', 'group' => 'source']],
         'penawaran-per-status' => ['Nilai penawaran per status', ['source' => 'quote', 'measure' => 'sum:total', 'group' => 'status', 'date_field' => 'issued_at']],
+        'tagihan-belum-lunas' => ['Tagihan belum lunas per pelanggan', ['source' => 'invoice', 'measure' => 'sum:remaining', 'group' => 'contact', 'date_field' => 'issued_at', 'filters' => [['field' => 'status', 'values' => ['sent', 'partial']]], 'columns' => ['number', 'contact', 'total', 'remaining', 'due_date']]],
         'lama-penyelesaian-tiket' => ['Lama penyelesaian tiket per orang', ['source' => 'ticket', 'measure' => 'avg:hours', 'group' => 'owner', 'date_field' => 'resolved_at', 'filters' => [['field' => 'status', 'values' => ['done']]], 'columns' => ['number', 'subject', 'owner', 'hours', 'resolved_at']]],
     ];
 

@@ -11,6 +11,8 @@ Schedule::command('crm:remind-billing')->timezone(config('crm.timezone'))->hourl
 
 Schedule::command('crm:remind-invitations')->timezone(config('crm.timezone'))->hourly()->between('8:00', '20:00')->withoutOverlapping(30);
 
+Schedule::command('crm:remind-invoices')->timezone(config('crm.timezone'))->hourly()->between('8:00', '20:00')->withoutOverlapping(30);
+
 Schedule::command('crm:check-payments')->everyTenMinutes()->withoutOverlapping(30);
 
 // Hanya di jam kerja, supaya pemberitahuannya tidak datang tengah malam.

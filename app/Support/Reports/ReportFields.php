@@ -3,6 +3,7 @@
 namespace App\Support\Reports;
 
 use App\Enums\CustomFieldType;
+use App\Enums\InvoiceStatus;
 use App\Enums\LeadSource;
 use App\Enums\QuoteStatus;
 use App\Enums\ReportFieldType as Type;
@@ -16,6 +17,7 @@ use App\Models\CustomField;
 use App\Models\Stage;
 use App\Models\Tag;
 use App\Support\CurrentWorkspace;
+use App\Support\LocalTime;
 use App\Support\SalesReport;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -29,6 +31,7 @@ class ReportFields
         'deal' => ['title', 'contact', 'stage', 'value', 'owner'],
         'contact' => ['name', 'company', 'source', 'owner', 'created_at'],
         'quote' => ['number', 'contact', 'status', 'total', 'issued_at'],
+        'invoice' => ['number', 'contact', 'status', 'total', 'remaining', 'due_date'],
         'ticket' => ['number', 'subject', 'contact', 'status', 'created_at'],
     ];
 
@@ -39,6 +42,7 @@ class ReportFields
             ReportSource::Deal => self::deal(),
             ReportSource::Contact => self::contact(),
             ReportSource::Quote => self::quote(),
+            ReportSource::Invoice => self::invoice(),
             ReportSource::Ticket => self::ticket(),
         };
 
@@ -105,6 +109,29 @@ class ReportFields
             new ReportField('created_at', 'Tanggal dibuat', Type::DateTime, 'quotes.created_at'),
             new ReportField('sent_at', 'Tanggal dikirim', Type::DateTime, 'quotes.sent_at'),
             new ReportField('responded_at', 'Tanggal dijawab', Type::DateTime, 'quotes.responded_at'),
+        ];
+    }
+
+    /** @return list<ReportField> */
+    private static function invoice(): array
+    {
+        $today = LocalTime::today()->toDateString();
+        $open = "'".implode("', '", array_column(InvoiceStatus::OPEN, 'value'))."'";
+
+        return [
+            new ReportField('number', 'Nomor', Type::Text, 'invoices.number', groupable: false),
+            new ReportField('status', 'Status', Type::Option, 'invoices.status', self::labels(InvoiceStatus::cases())),
+            new ReportField('overdue', 'Lewat jatuh tempo', Type::Option, "case when invoices.status in ({$open}) and invoices.due_date < '{$today}' then 'yes' else 'no' end", ['yes' => 'Ya', 'no' => 'Tidak']),
+            self::owner('invoices'),
+            ...self::parties('invoices'),
+            new ReportField('total', 'Total tagihan', Type::Money, 'invoices.total'),
+            new ReportField('paid', 'Sudah dibayar', Type::Money, 'invoices.paid'),
+            new ReportField('remaining', 'Sisa tagihan', Type::Money, '(invoices.total - invoices.paid)'),
+            new ReportField('issued_at', 'Tanggal tagihan', Type::Date, 'invoices.issued_at'),
+            new ReportField('due_date', 'Jatuh tempo', Type::Date, 'invoices.due_date'),
+            new ReportField('created_at', 'Tanggal dibuat', Type::DateTime, 'invoices.created_at'),
+            new ReportField('sent_at', 'Tanggal dikirim', Type::DateTime, 'invoices.sent_at'),
+            new ReportField('paid_at', 'Tanggal lunas', Type::DateTime, 'invoices.paid_at'),
         ];
     }
 
