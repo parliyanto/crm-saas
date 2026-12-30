@@ -64,6 +64,7 @@ class CheckRelease extends Command
             ...$this->midtransCheck($midtrans),
             'Kontak bantuan' => [filled(config('crm.support_contact')), 'CRM_SUPPORT_CONTACT'],
             'Nama usaha, alamat, dan email penjual' => [collect(config('crm.business'))->every(fn (?string $value): bool => filled($value)), 'CRM_BUSINESS_NAME, CRM_BUSINESS_ADDRESS, dan CRM_BUSINESS_EMAIL'],
+            'Email untuk kabar kesalahan' => [filled(config('crm.alert_email')), 'CRM_ALERT_EMAIL'],
             'Verifikasi dua langkah wajib untuk pemilik' => [config('crm.owner_2fa'), 'CRM_OWNER_2FA=true'],
             'Akun pemilik sudah memakainya' => [
                 $owners->isNotEmpty() && $owners->every(fn (User $owner): bool => filled($owner->getAppAuthenticationSecret())),

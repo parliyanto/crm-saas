@@ -55,7 +55,7 @@ class RegistrationTest extends TestCase
         $this->assertSame(Role::Admin, $user->fresh()->roleIn($workspace));
         $this->assertSame(6, $this->in($workspace, fn () => Stage::count()));
         $this->actingAs($user->fresh())->get('/app')->assertRedirect("/app/{$workspace->slug}");
-        $this->followingRedirects()->get("/app/{$workspace->slug}")->assertOk()->assertSee('Belum ada deal');
+        $this->followingRedirects()->get("/app/{$workspace->slug}")->assertOk()->assertSee('Langkah awal: 0 dari 5 selesai');
     }
 
     public function test_nobody_signs_up_without_agreeing_to_the_terms(): void

@@ -64,7 +64,8 @@ Untuk mengubah pengaturan nanti:
 1. Daftar di `https://crm.domainanda.com/app/register` dan klik tautan verifikasi yang masuk ke email.
 2. **(server)** `sudo crm crm:owner email@anda.com`
 3. Buka `/pemilik`. Anda diminta memasang verifikasi dua langkah (di layar tertulis "autentikasi dua faktor"): pindai kode QR dengan Google Authenticator atau aplikasi sejenis, lalu **simpan kode pemulihannya**.
-4. Sesuaikan harga di menu Paket.
+4. Sesuaikan harga di menu Paket. Harga itu juga tampil di halaman depan.
+5. Buka `/ketentuan` dan `/privasi`. Pastikan nama usaha, alamat, dan emailnya benar, dan isinya sudah dibaca ahli hukum.
 
 ## 6. Periksa
 
@@ -75,6 +76,8 @@ Untuk mengubah pengaturan nanti:
 Semua baris harus OK dan email percobaannya masuk. Perintah ini aman dijalankan kapan saja.
 
 Lalu coba sekali sebagai pelanggan: daftar dengan email lain, buat kontak dan penawaran, dan buka tautan penawarannya dari HP.
+
+Pantau juga dari luar: daftarkan `https://crm.domainanda.com/up` di layanan seperti UptimeRobot. `CRM_ALERT_EMAIL` tidak bisa mengabari kalau servernya sendiri mati.
 
 ## 7. WhatsApp
 
@@ -101,7 +104,7 @@ Database dicadangkan tiap pukul 02.30 ke `/var/backups/crm` dan disimpan 14 hari
 
     sudo -u crm bash /var/www/crm/deploy/backup.sh
 
-Cadangan di server yang sama ikut hilang kalau servernya rusak. Untuk mengirim salinannya ke luar, pasang `rclone` (`sudo apt install rclone`), lalu `sudo -u crm rclone config` dan beri nama tujuannya `cadangan`. Isinya data semua pelanggan, jadi pakai penyimpanan pribadi.
+Cadangan di server yang sama ikut hilang kalau servernya rusak, jadi sebaiknya ada salinan di luar (disimpan 30 hari). Untuk mengirim salinannya ke luar, pasang `rclone` (`sudo apt install rclone`), lalu `sudo -u crm rclone config` dan beri nama tujuannya `cadangan`. Isinya data semua pelanggan, jadi pakai penyimpanan pribadi.
 
 Foto dan dokumen dari chat WhatsApp tidak ada di cadangan database. Berkasnya di `storage/app/private/chat` dan hanya dicadangkan kalau `rclone` terpasang, ke `cadangan:crm-chat`. Untuk memulihkannya, salin kembali ke folder itu sebagai pengguna `crm`.
 

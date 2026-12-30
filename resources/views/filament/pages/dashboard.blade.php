@@ -14,7 +14,9 @@
     @include('partials.report-style')
 
     <div class="db">
-        @if ($isNew)
+        @includeWhen($steps, 'filament.getting-started')
+
+        @if ($isNew && ! $steps)
             <div class="db-card db-start">
                 <h2>Belum ada deal</h2>
                 <p>Angka penjualan muncul di sini setelah deal pertama dibuat.</p>

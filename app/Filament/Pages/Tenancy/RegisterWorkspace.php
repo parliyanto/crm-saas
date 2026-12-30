@@ -3,9 +3,11 @@
 namespace App\Filament\Pages\Tenancy;
 
 use App\Models\Workspace;
+use App\Notifications\WorkspaceRegistered;
 use Filament\Forms\Components\TextInput;
 use Filament\Pages\Tenancy\RegisterTenant;
 use Filament\Schemas\Schema;
+use Illuminate\Support\Facades\Notification;
 
 class RegisterWorkspace extends RegisterTenant
 {
@@ -27,6 +29,13 @@ class RegisterWorkspace extends RegisterTenant
 
     protected function handleRegistration(array $data): Workspace
     {
-        return Workspace::register($data['name'], auth()->user());
+        $user = auth()->user();
+        $workspace = Workspace::register($data['name'], $user);
+
+        if ($address = config('crm.alert_email')) {
+            Notification::route('mail', $address)->notify(new WorkspaceRegistered($workspace->name, $user->name, $user->email));
+        }
+
+        return $workspace;
     }
 }

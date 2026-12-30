@@ -10,6 +10,8 @@ Buka http://localhost:8100. Email (misalnya undangan) tidak benar-benar terkirim
 
 Kalau sesekali halaman tampil separuh atau kosong, muat ulang. Jawabannya kadang terputus di sekitar 64 KB antara server bawaan PHP dan Chrome; ini juga terjadi pada skrip di luar CRM. Penyebab pastinya belum diketahui. Server sungguhan tidak memakai server bawaan ini.
 
+Alamat itu membuka halaman depan untuk calon pelanggan. Yang sudah masuk langsung dibawa ke CRM-nya (`/app`).
+
 Akun contoh, semua dengan password `password`:
 
 | Email | Peran |
@@ -21,6 +23,26 @@ Akun contoh, semua dengan password `password`:
 | pemilik@demo.test | Pemilik CRM, masuk lewat `/pemilik` |
 
 Mengulang data contoh dari awal (menghapus semua isi database): `.\crm migrate:fresh --seed`
+
+## Halaman untuk umum
+
+| Alamat | Isi |
+|---|---|
+| `/` | Halaman depan: fitur, harga, dan pertanyaan umum. Harganya diambil dari paket yang ditawarkan di panel pemilik |
+| `/bantuan` | Panduan singkat untuk pengguna |
+| `/ketentuan` dan `/privasi` | Ketentuan layanan dan kebijakan privasi |
+
+- Nama usaha, alamat, dan email di halaman itu dari `CRM_BUSINESS_NAME`, `CRM_BUSINESS_ADDRESS`, dan `CRM_BUSINESS_EMAIL`.
+- **Ketentuan dan kebijakan privasi masih berupa draf.** Minta ahli hukum membacanya sebelum menjual, terutama bagian pengembalian dana dan batas tanggung jawab. Isinya di `resources/views/site`. Setiap kali diubah, ganti tanggal `VERSION` di `app/Support/Legal.php`.
+- Pendaftar wajib menyetujui keduanya. Tanggal versi dan waktu setujunya dicatat di akunnya. Akun yang dibuat sebelum ini tidak punya catatan itu.
+- Gambar di halaman depan ada di `public/images`, diambil dari data contoh.
+
+## Data dan penghapusan
+
+- **Unduh semua data**: admin, di Profil perusahaan. Satu file Excel, satu lembar per jenis data. Berkas dari chat tidak ikut. Untuk pelanggan yang aksesnya sudah tertutup: `.\crm crm:export alamat-perusahaan tujuan.xlsx`.
+- **Hapus perusahaan**: admin, di Profil perusahaan, dengan mengetik nama dan kata sandi. Aksesnya langsung tertutup dan semua admin mendapat email. Setelah 14 hari, `crm:erase` (tiap pukul 03.00) menghapus isinya. Sebelum itu, admin bisa membatalkannya dengan membuka CRM seperti biasa. Nama perusahaan dan riwayat pembayarannya tetap ada untuk pembukuan.
+- **Hapus akun**: di menu Profil, setelah tidak lagi menjadi anggota perusahaan mana pun.
+- Data yang sudah dihapus masih ada di cadangan sampai cadangannya kedaluwarsa. Kalau memulihkan cadangan lama, hapus lagi perusahaan yang sudah meminta dihapus.
 
 ## Panel pemilik
 
@@ -97,6 +119,10 @@ Penjualan > Laporan. Pilih datanya (deal, kontak, penawaran, tagihan, atau tiket
 - Laporan hanya dilihat pembuatnya, kecuali manajer atau admin menyalakan "Bagikan ke tim". Di laporan yang dibagikan, sales tetap hanya melihat angka dari datanya sendiri.
 - Kalau kolom tambahan yang dipakai laporan dihapus, halamannya memberi tahu bagian mana yang dilewati.
 - Kalau anggota dikeluarkan, laporannya ikut pindah bersama deal-nya.
+
+## Langkah awal
+
+Admin perusahaan baru melihat lima langkah awal di dashboard: profil, kontak, produk, deal, dan tim. Tandanya dari datanya sendiri. Daftarnya hilang setelah semua selesai atau ditekan "Sembunyikan".
 
 ## Beberapa pipeline
 
@@ -325,7 +351,9 @@ Kalau di laptop muncul "SSL certificate problem", PHP-nya belum punya daftar ser
 
 Dikirim ke admin perusahaan 7 hari dan 1 hari sebelum masa aktif berakhir, saat masuk masa kelonggaran, dan saat aksesnya tertutup. Masing-masing sekali; setelah pembayaran dicatat, hitungannya mulai lagi. Perusahaan yang dinonaktifkan atau tanpa batas waktu tidak dikirimi.
 
-Untuk pembayaran online, admin mendapat bukti pembayaran, dan pemilik CRM mendapat email kalau ada yang perlu diperiksa.
+Kalau `CRM_ALERT_EMAIL` diisi, alamat itu mendapat kabar setiap ada perusahaan baru dan, di server, kalau ada kesalahan. Kesalahan yang sama paling banyak sekali per jam, dan isinya hanya jenis dan tempatnya; rinciannya di log.
+
+Bukti pembayaran langganan (PDF) diunduh admin di menu Langganan. Untuk pembayaran online, admin juga mendapat email bukti pembayaran, dan pemilik CRM mendapat email kalau ada yang perlu diperiksa.
 
 Selain itu ada email undangan, verifikasi pendaftar, dan atur ulang kata sandi.
 

@@ -30,7 +30,8 @@
         .sub table { width: 100%; border-collapse: collapse; font-size: .875rem; }
         .sub th, .sub td { padding: .625rem 1.25rem; border-top: 1px solid var(--line); text-align: left; white-space: nowrap; }
         .sub th { font-size: .8125rem; font-weight: 500; color: var(--muted); }
-        .sub :is(th, td):last-child { text-align: right; font-variant-numeric: tabular-nums; }
+        .sub-link { text-decoration: underline; text-underline-offset: 3px; }
+        .sub :is(th, td):nth-last-child(-n+2) { text-align: right; font-variant-numeric: tabular-nums; }
     </style>
 
     <div class="sub">
@@ -84,7 +85,7 @@
                 <h2>Riwayat pembayaran</h2>
                 <div class="sub-scroll">
                     <table>
-                        <thead><tr><th scope="col">Tanggal</th><th scope="col">Paket</th><th scope="col">Periode</th><th scope="col">Jumlah</th></tr></thead>
+                        <thead><tr><th scope="col">Tanggal</th><th scope="col">Paket</th><th scope="col">Periode</th><th scope="col">Jumlah</th><th scope="col">Bukti</th></tr></thead>
                         <tbody>
                             @foreach ($payments as $payment)
                                 <tr>
@@ -92,6 +93,7 @@
                                     <td>{{ $payment->plan_name }}{{ $payment->isUpgrade() ? ' (naik paket)' : '' }}</td>
                                     <td>{{ $date($payment->period_start) }} – {{ $date($payment->period_end) }}</td>
                                     <td>{{ Rupiah::format($payment->amount) }}</td>
+                                    <td><a class="sub-link" href="{{ filament()->getPanel('app')->route('billing.receipt', ['tenant' => $workspace, 'payment' => $payment->id]) }}" aria-label="Unduh bukti pembayaran {{ $date($payment->paid_on) }}">Bukti</a></td>
                                 </tr>
                             @endforeach
                         </tbody>

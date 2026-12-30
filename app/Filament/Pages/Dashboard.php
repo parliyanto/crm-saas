@@ -3,11 +3,14 @@
 namespace App\Filament\Pages;
 
 use App\Enums\ReportPeriod;
+use App\Enums\Role;
 use App\Filament\Resources\Activities\ActivityResource;
 use App\Filament\Resources\Contacts\ContactResource;
 use App\Filament\Resources\Deals\DealResource;
 use App\Filament\Support\Fields;
 use App\Models\Activity;
+use App\Support\CurrentWorkspace;
+use App\Support\GettingStarted;
 use App\Support\LocalTime;
 use App\Support\SalesReport;
 use App\Support\SalesWorkbook;
@@ -20,6 +23,7 @@ use Filament\Notifications\Notification;
 use Filament\Pages\Dashboard as BaseDashboard;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Support\Components\Attributes\Exposed;
 use Filament\Support\Icons\Heroicon;
 use Livewire\Attributes\Url;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -111,6 +115,14 @@ class Dashboard extends BaseDashboard
         ];
     }
 
+    #[Exposed]
+    public function hideGuide(): void
+    {
+        $workspace = app(CurrentWorkspace::class)->get();
+        abort_unless(auth()->user()->roleIn($workspace) === Role::Admin, 403);
+        $workspace->forceFill(['guide_hidden_at' => now()])->save();
+    }
+
     private function period(): ReportPeriod
     {
         return ReportPeriod::tryFrom($this->period) ?? ReportPeriod::ThisMonth;
@@ -130,7 +142,10 @@ class Dashboard extends BaseDashboard
         $period = $this->period();
         $report = new SalesReport($user, $period->range(), $ownerId);
 
+        $workspace = app(CurrentWorkspace::class)->get();
+
         return [
+            'steps' => $user->roleIn($workspace) === Role::Admin ? GettingStarted::steps($workspace) : [],
             'periods' => ReportPeriod::cases(),
             'periodName' => mb_strtolower($period->getLabel()),
             'owners' => $owners,

@@ -70,6 +70,7 @@ tanya_pengaturan() {
     tanya USAHA "Nama usaha Anda, tampil di ketentuan layanan (boleh nama sendiri)"
     tanya ALAMAT "Alamat usaha"
     tanya EMAIL_USAHA "Email usaha yang bisa dihubungi pelanggan"
+    tanya EMAIL_ANDA "Email Anda sendiri, untuk kabar kesalahan server dan pendaftar baru"
     tanya CARA_BAYAR "Cara pelanggan membayar, contoh Transfer ke BCA 123456 a.n. Budi"
     tanya KUNCI_RESEND "Kunci API Resend untuk mengirim email, diawali re_ (tampil di layar)"
 
@@ -167,6 +168,7 @@ siapkan_env() {
     isi CRM_BUSINESS_NAME "$USAHA"
     isi CRM_BUSINESS_ADDRESS "$ALAMAT"
     isi CRM_BUSINESS_EMAIL "$EMAIL_USAHA"
+    isi CRM_ALERT_EMAIL "$EMAIL_ANDA"
     isi CRM_PAYMENT_INFO "$CARA_BAYAR"
 
     if [ -n "$KUNCI_RESEND" ]; then

@@ -19,7 +19,7 @@ main() {
 
     as_crm bash deploy/backup.sh
     as_crm git fetch
-    artisan down --retry=30
+    artisan down --retry=30 --render=errors::503
     as_crm git merge --ff-only
     as_crm composer install --no-dev --optimize-autoloader --no-interaction
     artisan migrate --force

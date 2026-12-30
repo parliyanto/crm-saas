@@ -29,6 +29,9 @@ return [
         'email' => env('CRM_BUSINESS_EMAIL'),
     ],
 
+    // Email Anda. Menerima kabar kalau ada kesalahan di server atau perusahaan baru yang mendaftar.
+    'alert_email' => env('CRM_ALERT_EMAIL'),
+
     // Panggilan API per menit untuk satu kunci.
     'api_per_minute' => (int) env('CRM_API_PER_MINUTE', 120),
 
