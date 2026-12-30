@@ -5,12 +5,14 @@ namespace App\Models;
 use App\Enums\Role;
 use App\Models\Concerns\BelongsToWorkspace;
 use App\Notifications\WorkspaceInvitation;
+use App\Support\CurrentWorkspace;
+use App\Support\TeamNotifier;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 
 class Invitation extends Model
@@ -19,7 +21,10 @@ class Invitation extends Model
 
     public const VALID_DAYS = 7;
 
-    protected $fillable = ['email', 'role'];
+    /** Per perusahaan. Tanpa batas ini, akun coba bisa dipakai untuk mengirim spam dari domain kita. */
+    public const DAILY_LIMIT = 50;
+
+    protected $fillable = ['email', 'role', 'message'];
 
     protected $hidden = ['token_hash'];
 
@@ -54,9 +59,22 @@ class Invitation extends Model
         $url = route('invitations.show', $token);
 
         Notification::route('mail', $this->email)
-            ->notify(new WorkspaceInvitation($this->workspace->name, $inviter->name, $this->role, $url));
+            ->notify(new WorkspaceInvitation($this->workspace->name, $inviter->name, $this->role, $url, $inviter->email, $this->message));
+
+        RateLimiter::hit(self::limiterKey($this->workspace_id), 86400);
 
         return $url;
+    }
+
+    /** Sisa email undangan yang boleh dikirim workspace aktif hari ini. */
+    public static function remainingToday(): int
+    {
+        return RateLimiter::remaining(self::limiterKey(app(CurrentWorkspace::class)->id()), self::DAILY_LIMIT);
+    }
+
+    private static function limiterKey(int $workspaceId): string
+    {
+        return "invitations:{$workspaceId}";
     }
 
     /** Dibuka dari tautan email, jadi belum ada workspace aktif. */
@@ -83,18 +101,10 @@ class Invitation extends Model
     {
         abort_unless($this->isFor($user), 403);
 
-        return DB::transaction(function () use ($user): Workspace {
-            // Yang sudah jadi anggota tidak berubah perannya lewat undangan lama.
-            if ($user->roleIn($this->workspace) === null) {
-                // Dikunci supaya dua orang yang bergabung bersamaan tidak melewati batas paket.
-                $workspace = Workspace::lockForUpdate()->findOrFail($this->workspace_id);
-                abort_if($workspace->isFull(), 409, 'Kuota pengguna perusahaan ini sudah penuh.');
-                $this->workspace->addMember($user, $this->role);
-            }
+        if ($this->workspace->admit($user, $this->role)) {
+            TeamNotifier::joined($this->workspace, $user, $this->role, $this->invited_by);
+        }
 
-            self::withoutGlobalScopes()->whereKey($this->getKey())->delete();
-
-            return $this->workspace;
-        });
+        return $this->workspace;
     }
 }

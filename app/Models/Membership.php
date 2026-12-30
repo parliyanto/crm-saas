@@ -73,6 +73,9 @@ class Membership extends Model
                 $form->update(['assignees' => array_diff($form->assignees, [$this->user_id]) ?: [$heir->getKey()]]);
             }
 
+            // Tautannya bisa jadi masih ia simpan, jadi tanpa ini ia bisa bergabung lagi.
+            InviteLink::query()->delete();
+
             $this->delete();
         }));
     }

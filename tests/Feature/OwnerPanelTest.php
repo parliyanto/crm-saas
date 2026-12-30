@@ -100,7 +100,7 @@ class OwnerPanelTest extends TestCase
             return [$quote->publicUrl(), (new Invitation(['email' => 'baru@contoh.test', 'role' => Role::Sales]))->send($this->adminA)];
         });
         $this->get($quoteUrl)->assertOk();
-        $this->get($inviteUrl)->assertOk();
+        $this->get($inviteUrl)->assertRedirect('/app/register');
 
         $this->openOwnerPanel();
         Livewire::test(ListWorkspaces::class)

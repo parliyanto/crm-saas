@@ -9,7 +9,7 @@ use App\Filament\Owner\Resources\Plans\Pages\ManagePlans;
 use App\Filament\Owner\Resources\Workspaces\Pages\ListWorkspaces;
 use App\Filament\Owner\Widgets\WorkspaceStats;
 use App\Filament\Pages\Subscription;
-use App\Filament\Resources\Invitations\Pages\ManageInvitations;
+use App\Filament\Resources\Memberships\Pages\ManageMemberships;
 use App\Models\Invitation;
 use App\Models\Payment;
 use App\Models\Plan;
@@ -167,12 +167,13 @@ class BillingTest extends TestCase
         $this->pay();
         $this->openAs($this->admin, $this->workspace);
 
-        $page = Livewire::test(ManageInvitations::class);
-        $page->callAction('invite', ['email' => 'satu@contoh.test', 'role' => 'sales'])->assertHasNoActionErrors();
-        $page->callAction('invite', ['email' => 'dua@contoh.test', 'role' => 'sales'])->assertHasNoActionErrors();
-        $page->callAction('invite', ['email' => 'tiga@contoh.test', 'role' => 'sales'])->assertHasActionErrors(['email']);
+        $invite = fn (array $emails, string $role = 'sales') => Livewire::test(ManageMemberships::class)->callAction('invite', ['emails' => $emails, 'role' => $role]);
+        $invite(['satu@contoh.test'])->assertHasNoActionErrors();
+        $invite(['dua@contoh.test', 'tiga@contoh.test'])->assertHasActionErrors(['emails']);
+        $invite(['dua@contoh.test'])->assertHasNoActionErrors();
+        $invite(['tiga@contoh.test'])->assertHasActionErrors(['emails']);
         // Mengirim ulang ke orang yang sama tidak menambah kuota.
-        Livewire::test(ManageInvitations::class)->callAction('invite', ['email' => 'dua@contoh.test', 'role' => 'manager'])->assertHasNoActionErrors();
+        $invite(['dua@contoh.test'], 'manager')->assertHasNoActionErrors();
         $this->assertSame(2, Invitation::count());
     }
 

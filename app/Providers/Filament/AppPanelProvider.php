@@ -5,10 +5,12 @@ namespace App\Providers\Filament;
 use App\Filament\Pages\Auth\Register;
 use App\Filament\Pages\Tenancy\EditWorkspace;
 use App\Filament\Pages\Tenancy\RegisterWorkspace;
+use App\Filament\Resources\Memberships\MembershipResource;
 use App\Filament\Support\InitialsAvatar;
 use App\Http\Controllers\ChatMediaController;
 use App\Http\Middleware\EnsureWorkspaceIsActive;
 use App\Http\Middleware\RecordMemberActivity;
+use App\Models\Invitation;
 use App\Models\Workspace;
 use Filament\Actions\Action;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
@@ -55,6 +57,13 @@ class AppPanelProvider extends PanelProvider
             ->tenantProfile(EditWorkspace::class)
             ->tenantMiddleware([EnsureWorkspaceIsActive::class, RecordMemberActivity::class], isPersistent: true)
             ->renderHook(PanelsRenderHook::CONTENT_START, fn (): View => view('billing.banner'))
+            ->tenantMenuItems([
+                Action::make('invite-members')
+                    ->label('Undang anggota')
+                    ->icon(Heroicon::OutlinedUserPlus)
+                    ->url(fn (): string => MembershipResource::getUrl(parameters: ['action' => 'invite']))
+                    ->visible(fn (): bool => auth()->user()->can('create', Invitation::class)),
+            ])
             ->userMenuItems([
                 Action::make('owner-panel')
                     ->label('Panel pemilik')

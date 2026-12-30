@@ -3,15 +3,44 @@
 namespace App\Filament\Pages\Auth;
 
 use App\Http\Controllers\InvitationController;
+use App\Http\Controllers\InviteLinkController;
 use App\Models\Invitation;
+use App\Models\InviteLink;
 use Filament\Auth\Pages\Register as BaseRegister;
 use Filament\Schemas\Components\Component;
+use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\HtmlString;
 use SensitiveParameter;
 
-/** Pendaftaran akun. Jika datang dari undangan, email dikunci ke email yang diundang. */
+/**
+ * Pendaftaran akun. Yang datang dari undangan langsung bergabung ke perusahaan pengundangnya;
+ * kalau undangannya lewat email, alamatnya dikunci ke email yang diundang.
+ */
 class Register extends BaseRegister
 {
+    public function getHeading(): string|Htmlable|null
+    {
+        $workspace = ($this->invitation() ?? $this->inviteLink())?->workspace;
+
+        return $workspace ? "Bergabung ke {$workspace->name}" : parent::getHeading();
+    }
+
+    public function getSubheading(): string|Htmlable|null
+    {
+        if ($invitation = $this->invitation()) {
+            $inviter = $invitation->inviter?->name;
+
+            return ($inviter ? "{$inviter} mengundang Anda" : 'Anda diundang')." sebagai {$invitation->role->getLabel()}. Isi nama dan kata sandi untuk mulai.";
+        }
+
+        if ($link = $this->inviteLink()) {
+            return new HtmlString(e("Buat akun untuk bergabung sebagai {$link->role->getLabel()}, atau").' '.$this->loginAction->toHtml());
+        }
+
+        return parent::getSubheading();
+    }
+
     protected function getEmailFormComponent(): Component
     {
         $invitation = $this->invitation();
@@ -25,6 +54,7 @@ class Register extends BaseRegister
     protected function handleRegistration(#[SensitiveParameter] array $data): Model
     {
         $invitation = $this->invitation();
+        $link = $invitation ? null : $this->inviteLink();
 
         // readOnly hanya berlaku di browser, jadi nilainya ditetapkan lagi di sini.
         if ($invitation) {
@@ -37,7 +67,13 @@ class Register extends BaseRegister
             // Token hanya dikirim ke email ini, jadi kepemilikannya sudah terbukti.
             $user->forceFill(['email_verified_at' => now()])->save();
             $invitation->accept($user);
-            session()->forget([InvitationController::SESSION_KEY, 'url.intended']);
+        }
+
+        // Tautan yang dibagikan tidak membuktikan apa pun tentang emailnya, jadi verifikasi emailnya tetap diminta.
+        $link?->join($user);
+
+        if ($invitation || $link) {
+            session()->forget([InvitationController::SESSION_KEY, InviteLinkController::SESSION_KEY, 'url.intended']);
         }
 
         return $user;
@@ -45,6 +81,11 @@ class Register extends BaseRegister
 
     private function invitation(): ?Invitation
     {
-        return Invitation::findValid(session(InvitationController::SESSION_KEY));
+        return once(fn (): ?Invitation => Invitation::findValid(session(InvitationController::SESSION_KEY))?->load('inviter'));
+    }
+
+    private function inviteLink(): ?InviteLink
+    {
+        return once(fn (): ?InviteLink => InviteLink::findValid(session(InviteLinkController::SESSION_KEY)));
     }
 }

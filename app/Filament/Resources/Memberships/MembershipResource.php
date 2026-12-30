@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Memberships;
 
 use App\Enums\Role;
 use App\Models\ApiKey;
+use App\Models\InviteLink;
 use App\Models\Membership;
 use BackedEnum;
 use Closure;
@@ -66,6 +67,7 @@ class MembershipResource extends Resource
                     ->requiresConfirmation()
                     ->modalHeading(fn (Membership $record): string => "Keluarkan {$record->user->name}?")
                     ->modalDescription(fn (Membership $record): string => 'Aksesnya langsung hilang. Kontak dan deal miliknya dialihkan ke Anda.'
+                        .(InviteLink::current() ? ' Tautan undangan ikut dimatikan supaya ia tidak bisa bergabung lagi.' : '')
                         .(ApiKey::where('created_by', $record->user_id)->exists() ? ' Ia pernah membuat kunci API. Kuncinya tetap berlaku, jadi ganti kalau mungkin masih disimpan.' : ''))
                     ->action(function (Membership $record): void {
                         self::attempt('Anggota dikeluarkan', fn () => $record->removeAndTransferTo(auth()->user()));

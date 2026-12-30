@@ -101,6 +101,32 @@ class Workspace extends Model
         $user->unsetRelation('workspaces');
     }
 
+    /**
+     * Memasukkan orang yang menerima undangan. Mengembalikan false kalau ia sudah anggota; perannya tidak berubah.
+     *
+     * @param  bool  $reserved  kursi milik undangan email yang belum diterima ikut dianggap terisi
+     */
+    public function admit(User $user, Role $role, bool $reserved = false): bool
+    {
+        return DB::transaction(function () use ($user, $role, $reserved): bool {
+            // Dikunci supaya dua orang yang bergabung bersamaan tidak melewati batas paket.
+            $workspace = self::lockForUpdate()->findOrFail($this->getKey());
+            $joining = ! $workspace->users()->whereKey($user->getKey())->exists();
+
+            if ($joining) {
+                abort_if($reserved ? ! $workspace->canInvite($user->email) : $workspace->isFull(), 409, 'Kuota pengguna perusahaan ini sudah penuh.');
+                $this->addMember($user, $role);
+            }
+
+            Invitation::withoutGlobalScopes()
+                ->where('workspace_id', $this->getKey())
+                ->where('email', mb_strtolower($user->email))
+                ->delete();
+
+            return $joining;
+        });
+    }
+
     public function users(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'memberships')

@@ -53,8 +53,12 @@ class CheckRelease extends Command
             'Alamat memakai https' => [str_starts_with((string) config('app.url'), 'https://'), 'APP_URL=https://domain-anda'],
             'Cookie hanya lewat https' => [(bool) config('session.secure'), 'SESSION_SECURE_COOKIE=true'],
             'Database PostgreSQL' => [DB::getDriverName() === 'pgsql', 'DB_CONNECTION=pgsql'],
-            'Email dikirim sungguhan' => [! in_array($mailer, ['log', 'array'], true), 'MAIL_MAILER=smtp beserta MAIL_HOST dan lainnya'],
-            'Alamat pengirim email' => [! str_contains((string) config('mail.from.address'), 'example.com'), 'MAIL_FROM_ADDRESS'],
+            'Email dikirim sungguhan' => [
+                $mailer === 'resend' ? str_starts_with((string) config('services.resend.key'), 're_') : ! in_array($mailer, ['log', 'array'], true),
+                'MAIL_MAILER=resend dan RESEND_API_KEY, atau MAIL_MAILER=smtp beserta MAIL_HOST dan lainnya',
+            ],
+            // Alamat resend.dev hanya bisa mengirim ke pemilik akun Resend-nya sendiri.
+            'Alamat pengirim email' => [! str($from = (string) config('mail.from.address'))->contains(['example.com', 'resend.dev', 'GANTI']) && $from !== '', 'MAIL_FROM_ADDRESS di domain yang sudah diverifikasi'],
             'Verifikasi email pendaftar' => [config('crm.verify_email'), 'CRM_VERIFY_EMAIL=true'],
             'Cara membayar untuk pelanggan' => [filled(config('crm.payment_info')) || $midtrans, 'CRM_PAYMENT_INFO atau MIDTRANS_SERVER_KEY'],
             ...$this->midtransCheck($midtrans),

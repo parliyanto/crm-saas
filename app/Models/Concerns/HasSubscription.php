@@ -244,19 +244,31 @@ trait HasSubscription
         return $this->userLimit() !== null && $this->users()->count() >= $this->userLimit();
     }
 
-    /** Undangan yang belum diterima ikut dihitung, supaya tidak ada yang diundang lalu ditolak. */
     public function canInvite(string $email): bool
     {
+        $left = $this->seatsLeft([$email]);
+
+        return $left === null || $left > 0;
+    }
+
+    /**
+     * Sisa kuota untuk mengundang; null berarti tanpa batas. Undangan yang belum diterima ikut dihitung,
+     * supaya tidak ada yang diundang lalu ditolak, kecuali untuk $emails yang akan diundang ulang.
+     *
+     * @param  list<string>  $emails
+     */
+    public function seatsLeft(array $emails = []): ?int
+    {
         if ($this->userLimit() === null) {
-            return true;
+            return null;
         }
 
         $pending = Invitation::withoutGlobalScopes()
             ->where('workspace_id', $this->getKey())
             ->where('expires_at', '>', now())
-            ->where('email', '!=', $email)
+            ->whereNotIn('email', array_map(mb_strtolower(...), $emails))
             ->count();
 
-        return $this->users()->count() + $pending < $this->userLimit();
+        return max(0, $this->userLimit() - $this->users()->count() - $pending);
     }
 }

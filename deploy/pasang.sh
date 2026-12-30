@@ -68,9 +68,15 @@ tanya_pengaturan() {
     tanya NAMA "* Nama CRM yang dilihat pelanggan" wajib
     tanya BANTUAN "Kontak bantuan, contoh WhatsApp 0812-3456-7890"
     tanya CARA_BAYAR "Cara pelanggan membayar, contoh Transfer ke BCA 123456 a.n. Budi"
-    tanya SMTP_HOST "Server email (SMTP host)"
+    tanya KUNCI_RESEND "Kunci API Resend untuk mengirim email, diawali re_ (tampil di layar)"
 
-    if [ -n "$SMTP_HOST" ]; then
+    if [ -n "$KUNCI_RESEND" ]; then
+        tanya EMAIL_PENGIRIM "* Alamat pengirim di domain yang sudah diverifikasi di Resend, contoh halo@usahaanda.com" wajib
+    else
+        tanya SMTP_HOST "Tidak memakai Resend? Server email lain (SMTP host)"
+    fi
+
+    if [ -n "${SMTP_HOST:-}" ]; then
         tanya SMTP_PORT "* Port email, biasanya 587" wajib
         tanya SMTP_USER "* Username email" wajib
         tanya SMTP_PASS "* Kata sandi email (tampil di layar)" wajib
@@ -157,7 +163,11 @@ siapkan_env() {
     isi CRM_SUPPORT_CONTACT "$BANTUAN"
     isi CRM_PAYMENT_INFO "$CARA_BAYAR"
 
-    if [ -n "$SMTP_HOST" ]; then
+    if [ -n "$KUNCI_RESEND" ]; then
+        isi RESEND_API_KEY "$KUNCI_RESEND"
+        isi MAIL_FROM_ADDRESS "$EMAIL_PENGIRIM"
+    elif [ -n "${SMTP_HOST:-}" ]; then
+        isi MAIL_MAILER smtp
         isi MAIL_HOST "$SMTP_HOST"
         isi MAIL_PORT "$SMTP_PORT"
         isi MAIL_USERNAME "$SMTP_USER"

@@ -19,9 +19,6 @@
             @case('login')
                 <a class="btn" href="{{ filament()->getPanel('app')->getLoginUrl() }}">Masuk untuk bergabung</a>
                 @break
-            @case('register')
-                <a class="btn" href="{{ filament()->getPanel('app')->getRegistrationUrl() }}">Buat akun dan bergabung</a>
-                @break
             @case('wrong-account')
                 <p>Anda sedang masuk sebagai {{ auth()->user()->email }}. Keluar dulu, lalu buka tautan ini lagi.</p>
                 <form method="post" action="{{ filament()->getPanel('app')->getLogoutUrl() }}">

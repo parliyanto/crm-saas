@@ -136,7 +136,7 @@ class ReleaseTest extends TestCase
         $this->assertStringContainsString('salin alamat ini', $html);
         $this->assertDoesNotMatchRegularExpression('/Regards|Hello|You are|If you|rights reserved/', $html);
 
-        $html = (string) (new WorkspaceInvitation('[Klik di sini](https://jahat.test)', '<b>Budi</b>', Role::Sales, 'https://crm.test/undangan/x'))
+        $html = (string) (new WorkspaceInvitation('[Klik di sini](https://jahat.test)', '<b>Budi</b>', Role::Sales, 'https://crm.test/undangan/x', 'budi@contoh.test', '<a href="https://jahat.test">klik</a>'))
             ->toMail((object) [])->render();
 
         $this->assertStringNotContainsString('href="https://jahat.test"', $html);

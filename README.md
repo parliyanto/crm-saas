@@ -6,7 +6,7 @@ CRM untuk banyak perusahaan (SaaS): kontak, perusahaan, dan pipeline penjualan, 
 
     .\crm serve
 
-Buka http://localhost:8100. Email (misalnya undangan) tidak benar-benar terkirim; isinya ada di `storage/logs/laravel.log`.
+Buka http://localhost:8100. Email (misalnya undangan) tidak benar-benar terkirim; isinya ada di `storage/logs/laravel.log`. Untuk mengirim sungguhan, lihat bagian Email.
 
 Kalau sesekali halaman tampil separuh atau kosong, muat ulang. Jawabannya kadang terputus di sekitar 64 KB antara server bawaan PHP dan Chrome; ini juga terjadi pada skrip di luar CRM. Penyebab pastinya belum diketahui. Server sungguhan tidak memakai server bawaan ini.
 
@@ -122,6 +122,17 @@ Halaman Target. Sales melihat miliknya sendiri; manajer dan admin melihat semua 
 | Riwayat satu data | data yang bisa dibukanya, kecuali produk | ya | ya |
 | Daftar semua perubahan | – | ya | ya |
 | Tim, undangan, profil perusahaan, kunci API | – | – | ya |
+
+## Mengundang tim
+
+Hanya admin, dari menu nama perusahaan > Undang anggota, atau Pengaturan > Anggota tim.
+
+- **Lewat email**: beberapa alamat sekaligus (paling banyak 20), dengan peran dan pesan pribadi. Tautannya berlaku 7 hari dan hanya untuk email itu. Orang baru langsung mengisi nama dan kata sandi; yang sudah punya akun cukup masuk dan menerima.
+- **Lewat tautan**: satu tautan per perusahaan untuk dibagikan ke grup kantor, berlaku 30 hari. Siapa pun yang memegangnya bisa bergabung, jadi perannya tidak bisa Admin. Email pendaftarnya tetap harus diverifikasi kalau `CRM_VERIFY_EMAIL=true`.
+- Undangan yang belum diterima ada di bawah daftar anggota, dan bisa dikirim ulang atau dibatalkan.
+- Yang mengundang mendapat notifikasi lonceng saat orangnya bergabung.
+- Mengeluarkan anggota juga mematikan tautan undangan, supaya ia tidak bisa bergabung lagi.
+- Paling banyak 50 email undangan per perusahaan dalam 24 jam, dan pesannya tidak boleh berisi tautan. Tanpa batas ini, akun coba bisa dipakai mengirim spam dari domain Anda.
 
 ## Follow-up
 
@@ -248,6 +259,16 @@ Tombol "Impor dari Excel" ada di halaman Kontak dan Produk. Menerima `.xlsx` dan
 - Impor 2.000 baris butuh sekitar 11 detik di laptop, jadi batas waktu server web minimal 60 detik.
 
 ## Email
+
+Dikirim lewat [Resend](https://resend.com). Di `.env`:
+
+    MAIL_MAILER=resend
+    RESEND_API_KEY=re_...
+    MAIL_FROM_ADDRESS="halo@domain-anda.com"
+
+Pengirim `onboarding@resend.dev` bisa dipakai tanpa domain, tetapi hanya bisa mengirim ke email akun Resend Anda sendiri. Untuk mengirim ke orang lain, verifikasi domain di resend.com/domains. Paket gratisnya (Desember 2026) 100 email per hari untuk semua perusahaan. Percobaan: `.\crm crm:check --mail=email@anda.com`. Penyedia lain bisa lewat `MAIL_MAILER=smtp`.
+
+Kalau di laptop muncul "SSL certificate problem", PHP-nya belum punya daftar sertifikat: isi `curl.cainfo` dan `openssl.cafile` di `.tools\php\php.ini` dengan alamat lengkap `.tools\php\cacert.pem` (salinan `ca-bundle.crt` dari Git).
 
 Dikirim ke admin perusahaan 7 hari dan 1 hari sebelum masa aktif berakhir, saat masuk masa kelonggaran, dan saat aksesnya tertutup. Masing-masing sekali; setelah pembayaran dicatat, hitungannya mulai lagi. Perusahaan yang dinonaktifkan atau tanpa batas waktu tidak dikirimi.
 

@@ -13,7 +13,7 @@ class InvitationController extends Controller
 {
     public const SESSION_KEY = 'invitation_token';
 
-    public function show(Request $request, string $token): Response
+    public function show(Request $request, string $token): Response|RedirectResponse
     {
         $invitation = Invitation::findValid($token);
 
@@ -33,8 +33,14 @@ class InvitationController extends Controller
 
         if ($user === null) {
             // Dibaca halaman pendaftaran; setelah login, kembali ke halaman ini.
+            $request->session()->forget(InviteLinkController::SESSION_KEY);
             $request->session()->put(self::SESSION_KEY, $token);
             $request->session()->put('url.intended', $request->fullUrl());
+        }
+
+        // Orang baru langsung mengisi nama dan kata sandi; undangannya disebut di halaman itu.
+        if ($state === 'register') {
+            return redirect(Filament::getPanel('app')->getRegistrationUrl());
         }
 
         return response()->view('invitations.show', compact('invitation', 'state', 'token'));

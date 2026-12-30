@@ -3,6 +3,7 @@
 use App\Http\Controllers\ApiDocsController;
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\InvitationController;
+use App\Http\Controllers\InviteLinkController;
 use App\Http\Controllers\PublicQuoteController;
 use Filament\Http\Middleware\Authenticate;
 use Illuminate\Support\Facades\Route;
@@ -13,6 +14,9 @@ Route::get('/dokumentasi-api', ApiDocsController::class)->name('api.docs');
 Route::middleware('throttle:30,1')->group(function (): void {
     Route::get('/undangan/{token}', [InvitationController::class, 'show'])->name('invitations.show');
     Route::post('/undangan/{token}', [InvitationController::class, 'accept'])->name('invitations.accept');
+
+    Route::get('/gabung/{token}', [InviteLinkController::class, 'show'])->name('invite-links.show');
+    Route::post('/gabung/{token}', [InviteLinkController::class, 'join'])->name('invite-links.join');
 
     // Dibuka pelanggan dari tautan WhatsApp, tanpa login.
     Route::get('/penawaran/{token}', [PublicQuoteController::class, 'show'])->name('quotes.public');

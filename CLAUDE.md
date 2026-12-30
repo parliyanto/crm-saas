@@ -30,7 +30,8 @@ SaaS CRM multi-perusahaan. Laravel 13, Filament 5, PHP 8.4. Antarmuka berbahasa 
 - Email yang dikirim dari dalam transaksi harus lewat antrean (`ShouldQueue`).
 - Pengaturan server baru: tambahkan ke `deploy/env.production` dan `crm:check`. Perubahan di `deploy/` diuji di Ubuntu 24.04 sungguhan (misalnya WSL) sebelum dipakai di server; `pasang.sh` harus aman dijalankan ulang.
 - Kolom tanggal di SQLite tersimpan dengan jam, jadi query hanya memakai `>=` dan `<`, bukan `<=` atau `=`.
-- Halaman publik (`/undangan`, `/penawaran`, `/formulir`) mencari data dengan token, lalu menjalankan sisanya di dalam `CurrentWorkspace::run()`.
+- Undangan: orang masuk ke workspace hanya lewat `Workspace::admit()` (menjaga kuota dan membersihkan undangan emailnya). `InviteLink` tidak boleh memberi peran admin, dan dimatikan saat anggota dikeluarkan. Email yang isinya dari pengguna memakai tampilan sendiri di `resources/views/mail`, bukan markdown bawaan Laravel, karena markdown mengubah nama menjadi tautan.
+- Halaman publik (`/undangan`, `/gabung`, `/penawaran`, `/formulir`) mencari data dengan token, lalu menjalankan sisanya di dalam `CurrentWorkspace::run()`.
 - WhatsApp: panggilan ke Meta hanya lewat `Graph`, mengirim lewat `Messenger`, pesan masuk lewat `Inbox` (harus aman diulang, karena Meta mengirim ulang). Kegagalan selalu berupa `GraphError` yang pesannya siap dibaca pengguna.
 - Pengirim WhatsApp bisa tanpa nomor telepon. Kenali lewat `wa_user_id`, baru `wa_id`.
 - Berkas yang dikirim dari chat selalu lewat `Attachment`, yang membaca jenisnya dari isi, bukan nama. Batas unggahan ada di tiga tempat: `Attachment`, `config/livewire.php`, dan `deploy/php-crm.conf`.
